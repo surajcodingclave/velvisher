@@ -32,7 +32,7 @@ export async function PUT(req: NextRequest, { params }: Params) {
   );
   if (limited) return limited;
 
-  const authResult = await requireSession(["ADMIN", "EXAMINER"]);
+  const authResult = await requireSession(["ADMIN", "EXAMINER"], req);
   if (authResult.error) return authResult.error;
   const { session } = authResult;
 

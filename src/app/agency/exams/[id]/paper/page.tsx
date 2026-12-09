@@ -24,7 +24,7 @@ export default function ExamPaperPage() {
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
-    fetch(`/api/exams/${examId}`)
+    fetch(`/api/exams/${examId}`, { cache: "no-store" })
       .then((r) => r.json())
       .then((d) => {
         const examType = examTypeFromQuestions(
@@ -33,7 +33,8 @@ export default function ExamPaperPage() {
         );
         setExam({ ...d.exam, examType });
         setCount(d.questions?.length || 0);
-      });
+      })
+      .catch(() => setMessage("Could not load exam questions"));
   }, [examId, queryType]);
 
   const backHref = useMemo(
@@ -44,22 +45,30 @@ export default function ExamPaperPage() {
   async function generate() {
     setBusy(true);
     setMessage("");
-    const res = await fetch(`/api/exams/${examId}/paper`, { method: "POST" });
-    const data = await res.json();
-    setBusy(false);
-    if (!res.ok) {
-      setMessage(data.error || "PDF generation failed");
-      return;
+    try {
+      const res = await fetch(`/api/exams/${examId}/paper`, { method: "POST" });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setMessage(data.error || "PDF generation failed");
+        setBusy(false);
+        return;
+      }
+      setMessage(`PDF generated (version ${data.paper.version}).`);
+      const refreshed = await fetch(`/api/exams/${examId}`, { cache: "no-store" }).then((r) =>
+        r.json()
+      );
+      setExam({
+        ...refreshed.exam,
+        examType: examTypeFromQuestions(
+          queryType || refreshed.exam?.examType,
+          refreshed.questions || []
+        ),
+      });
+      setCount(refreshed.questions?.length || count);
+    } catch {
+      setMessage("PDF generation failed. Try again.");
     }
-    setMessage(`Interactive PDF generated (version ${data.paper.version}).`);
-    const refreshed = await fetch(`/api/exams/${examId}`).then((r) => r.json());
-    setExam({
-      ...refreshed.exam,
-      examType: examTypeFromQuestions(
-        queryType || refreshed.exam?.examType,
-        refreshed.questions || []
-      ),
-    });
+    setBusy(false);
   }
 
   return (
@@ -94,7 +103,7 @@ export default function ExamPaperPage() {
           </p>
         </div>
         <div className="flex flex-col justify-center gap-3">
-          <Button onClick={generate} disabled={busy || !count} size="lg">
+          <Button onClick={generate} disabled={busy} size="lg">
             {busy ? "Generating..." : "Generate interactive PDF"}
           </Button>
           {exam?.paperId && (
@@ -104,7 +113,18 @@ export default function ExamPaperPage() {
               </Button>
             </a>
           )}
-          {message && <p className="text-sm text-[#0f766e]">{message}</p>}
+          {message && (
+            <p
+              className={`text-sm ${
+                message.toLowerCase().includes("fail") ||
+                message.toLowerCase().includes("could not")
+                  ? "text-[#b91c1c]"
+                  : "text-[#0f766e]"
+              }`}
+            >
+              {message}
+            </p>
+          )}
         </div>
       </div>
 

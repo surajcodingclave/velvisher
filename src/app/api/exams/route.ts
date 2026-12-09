@@ -27,7 +27,7 @@ export async function GET(req: NextRequest) {
   const limited = applyRateLimit(`exams:list:${req.headers.get("x-forwarded-for") || "local"}`);
   if (limited) return limited;
 
-  const authResult = await requireSession(["ADMIN", "EXAMINER", "CENTER"]);
+  const authResult = await requireSession(["ADMIN", "EXAMINER", "CENTER"], req);
   if (authResult.error) return authResult.error;
   const { session } = authResult;
 
@@ -64,7 +64,7 @@ export async function POST(req: NextRequest) {
   const limited = applyRateLimit(`exams:create:${req.headers.get("x-forwarded-for") || "local"}`, 20);
   if (limited) return limited;
 
-  const authResult = await requireSession(["ADMIN", "EXAMINER"]);
+  const authResult = await requireSession(["ADMIN", "EXAMINER"], req);
   if (authResult.error) return authResult.error;
   const { session } = authResult;
 

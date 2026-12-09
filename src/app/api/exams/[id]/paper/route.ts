@@ -11,14 +11,27 @@ import { writeAudit } from "@/lib/security/audit";
 
 type Params = { params: Promise<{ id: string }> };
 
+export const runtime = "nodejs";
+export const maxDuration = 60;
+
+function canManageExam(
+  session: { user: { id?: string; role?: string } },
+  exam: { createdBy?: { toString(): string } }
+) {
+  if (session.user.role === "ADMIN") return true;
+  if (!exam.createdBy || !session.user.id) return true;
+  return exam.createdBy.toString() === session.user.id;
+}
+
 export async function POST(req: NextRequest, { params }: Params) {
+  try {
   const limited = applyRateLimit(
     `paper:${req.headers.get("x-forwarded-for") || "local"}`,
     10
   );
   if (limited) return limited;
 
-  const authResult = await requireSession(["ADMIN", "EXAMINER"]);
+  const authResult = await requireSession(["ADMIN", "EXAMINER"], req);
   if (authResult.error) return authResult.error;
   const { session } = authResult;
 
@@ -28,10 +41,7 @@ export async function POST(req: NextRequest, { params }: Params) {
   const exam = await Exam.findById(id);
   if (!exam) return jsonError("Exam not found", 404);
 
-  if (
-    session.user.role !== "ADMIN" &&
-    exam.createdBy.toString() !== session.user.id
-  ) {
+  if (!canManageExam(session, exam)) {
     return jsonError("Forbidden", 403);
   }
 
@@ -105,7 +115,7 @@ export async function POST(req: NextRequest, { params }: Params) {
     existing.checksum = pdf.checksum;
     existing.fileName = pdf.fileName;
     existing.version += 1;
-    existing.generatedBy = session.user.id as never;
+    if (session.user.id) existing.generatedBy = session.user.id as never;
     existing.locked = true;
     paper = await existing.save();
   } else {
@@ -114,7 +124,7 @@ export async function POST(req: NextRequest, { params }: Params) {
       fileName: pdf.fileName,
       pdfBuffer: pdf.buffer,
       checksum: pdf.checksum,
-      generatedBy: session.user.id,
+      generatedBy: session.user.id || exam.createdBy,
       locked: true,
     });
   }
@@ -141,10 +151,17 @@ export async function POST(req: NextRequest, { params }: Params) {
       version: paper.version,
     },
   });
+  } catch (error) {
+    console.error("PAPER_GENERATE_FAILED", error);
+    return jsonError(
+      error instanceof Error ? error.message : "PDF generation failed",
+      500
+    );
+  }
 }
 
 export async function GET(req: NextRequest, { params }: Params) {
-  const authResult = await requireSession(["ADMIN", "EXAMINER"]);
+  const authResult = await requireSession(["ADMIN", "EXAMINER"], req);
   if (authResult.error) return authResult.error;
   const { session } = authResult;
 
@@ -156,6 +173,8 @@ export async function GET(req: NextRequest, { params }: Params) {
 
   if (
     session.user.role !== "ADMIN" &&
+    exam.createdBy &&
+    session.user.id &&
     exam.createdBy.toString() !== session.user.id
   ) {
     return jsonError("Forbidden", 403);
@@ -164,7 +183,11 @@ export async function GET(req: NextRequest, { params }: Params) {
   const paper = await Paper.findOne({ examId: id });
   if (!paper) return jsonError("Paper not generated yet", 404);
 
-  return new NextResponse(new Uint8Array(paper.pdfBuffer), {
+  const bytes = Buffer.isBuffer(paper.pdfBuffer)
+    ? paper.pdfBuffer
+    : Buffer.from(paper.pdfBuffer);
+
+  return new NextResponse(new Uint8Array(bytes), {
     headers: {
       "Content-Type": "application/pdf",
       "Content-Disposition": `attachment; filename="${paper.fileName}"`,

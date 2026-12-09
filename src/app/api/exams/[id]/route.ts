@@ -28,8 +28,8 @@ const updateSchema = z.object({
 
 type Params = { params: Promise<{ id: string }> };
 
-export async function GET(_req: NextRequest, { params }: Params) {
-  const authResult = await requireSession(["ADMIN", "EXAMINER", "CENTER"]);
+export async function GET(req: NextRequest, { params }: Params) {
+  const authResult = await requireSession(["ADMIN", "EXAMINER", "CENTER"], req);
   if (authResult.error) return authResult.error;
 
   const { id } = await params;
@@ -52,7 +52,7 @@ export async function GET(_req: NextRequest, { params }: Params) {
 }
 
 export async function PATCH(req: NextRequest, { params }: Params) {
-  const authResult = await requireSession(["ADMIN", "EXAMINER"]);
+  const authResult = await requireSession(["ADMIN", "EXAMINER"], req);
   if (authResult.error) return authResult.error;
   const { session } = authResult;
 
