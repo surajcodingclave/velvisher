@@ -2,6 +2,26 @@
 
 import { AuthError } from "next-auth";
 import { signIn } from "@/lib/auth";
+import { connectDB } from "@/lib/db";
+import { User } from "@/models/User";
+
+async function homeForLogin(email: string, callbackUrl?: string | null) {
+  await connectDB();
+  const user = await User.findOne({ email: email.trim().toLowerCase() }).select("role");
+  if (user?.role === "CENTER") {
+    return "/center/papers";
+  }
+  if (
+    callbackUrl &&
+    callbackUrl.startsWith("/") &&
+    !callbackUrl.startsWith("//") &&
+    !callbackUrl.startsWith("/login") &&
+    !callbackUrl.startsWith("/center")
+  ) {
+    return callbackUrl;
+  }
+  return "/agency";
+}
 
 function isNextRedirect(error: unknown) {
   return (
@@ -17,12 +37,7 @@ export async function authenticate(
   password: string,
   callbackUrl?: string | null
 ) {
-  const dest =
-    callbackUrl && callbackUrl.startsWith("/") && !callbackUrl.startsWith("//")
-      ? callbackUrl
-      : email.toLowerCase().includes("center@")
-        ? "/centers"
-        : "/agency";
+  const dest = await homeForLogin(email, callbackUrl);
 
   try {
     await signIn("credentials", {

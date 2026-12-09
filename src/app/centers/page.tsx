@@ -87,18 +87,11 @@ export default function CentersPage() {
   }, []);
 
   useEffect(() => {
-    if (role === "CENTER" || role === "ADMIN") {
-      fetch("/api/center/papers")
-        .then((r) => r.json())
-        .then((d) => setPapers(d.items || []))
-        .catch(() => setPapers([]));
-      const t = setInterval(() => {
-        fetch("/api/center/papers")
-          .then((r) => r.json())
-          .then((d) => setPapers(d.items || []));
-      }, 15000);
-      return () => clearInterval(t);
-    }
+    if (role !== "ADMIN") return;
+    fetch("/api/center/papers")
+      .then((r) => r.json())
+      .then((d) => setPapers(d.items || []))
+      .catch(() => setPapers([]));
   }, [role]);
 
   const filtered = useMemo(() => {

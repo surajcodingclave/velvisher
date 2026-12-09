@@ -61,9 +61,6 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
           );
           if (!valid) return null;
 
-          user.lastLoginAt = new Date();
-          await user.save();
-
           return {
             id: user._id.toString(),
             name: user.name,

@@ -27,7 +27,7 @@ function navForRole(role: string) {
     return {
       overview: [] as NavItem[],
       workspace: [
-        { href: "/centers", label: "All centers", icon: Building2, exact: true },
+        { href: "/center/papers", label: "Paper vault", icon: ClipboardList, exact: true },
       ],
     };
   }
@@ -152,7 +152,9 @@ function ShellNav({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
 
-  const title = pathname.startsWith("/centers")
+  const title = pathname.startsWith("/center/papers")
+    ? "Paper vault"
+    : pathname.startsWith("/centers")
     ? "All centers"
     : pathname.startsWith("/agency/exams/new")
       ? "New exam"
