@@ -117,7 +117,7 @@ export async function POST(req: NextRequest, { params }: Params) {
 
   const loginId = centerLoginEmail(center.code, center.email);
   const password = generateCenterPassword();
-  const passwordHash = await bcrypt.hash(password, 12);
+  const passwordHash = await bcrypt.hash(password, 8);
 
   let officer = await User.findOne({ centerId: center._id, role: "CENTER" });
   if (officer) {

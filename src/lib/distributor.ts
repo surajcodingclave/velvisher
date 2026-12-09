@@ -4,10 +4,19 @@ import { Exam } from "@/models/Exam";
 import { createOpaqueToken, hashToken } from "@/lib/security/tokens";
 import { writeAudit } from "@/lib/security/audit";
 
+let lastSweep = 0;
+
 /**
  * Releases queued papers to all assigned centers when releaseAt has passed.
+ * Skips repeat sweeps so opening a page does not scan the database every time.
  */
 export async function releaseDueDistributions() {
+  const nowMs = Date.now();
+  if (nowMs - lastSweep < 60_000) {
+    return { scanned: 0, released: 0 };
+  }
+  lastSweep = nowMs;
+
   await connectDB();
   const now = new Date();
 

@@ -92,7 +92,7 @@ export async function POST(req: NextRequest) {
   await User.create({
     name: parsed.data.contactName,
     email: loginId,
-    passwordHash: await bcrypt.hash(password, 12),
+    passwordHash: await bcrypt.hash(password, 8),
     role: "CENTER",
     centerId: center._id,
   });

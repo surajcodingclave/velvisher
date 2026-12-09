@@ -36,25 +36,15 @@ export async function middleware(req: NextRequest) {
   if (!needsAuth) return NextResponse.next();
 
   const secret = process.env.AUTH_SECRET || process.env.NEXTAUTH_SECRET;
-  const cookieNames = [
-    "__Secure-authjs.session-token",
-    "authjs.session-token",
-    "__Secure-next-auth.session-token",
-    "next-auth.session-token",
-  ];
+  const secure = req.nextUrl.protocol === "https:";
+  const cookieName = secure
+    ? "__Secure-authjs.session-token"
+    : "authjs.session-token";
   let token = null;
-  for (const cookieName of cookieNames) {
-    try {
-      token = await getToken({
-        req,
-        secret,
-        cookieName,
-        salt: cookieName,
-      });
-      if (token) break;
-    } catch {
-      token = null;
-    }
+  try {
+    token = await getToken({ req, secret, cookieName, salt: cookieName });
+  } catch {
+    token = null;
   }
 
   if (!token) {

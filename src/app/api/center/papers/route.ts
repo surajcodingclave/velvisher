@@ -10,7 +10,6 @@ export async function GET(req: NextRequest) {
   if (authResult.error) return authResult.error;
   const { session } = authResult;
 
-  // Opportunistically release due papers on center poll
   await releaseDueDistributions();
   await connectDB();
 

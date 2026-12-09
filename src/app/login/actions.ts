@@ -2,27 +2,10 @@
 
 import { AuthError } from "next-auth";
 import { signIn } from "@/lib/auth";
-import { connectDB } from "@/lib/db";
-import { User } from "@/models/User";
 
-function looksLikeCenterEmail(email: string) {
+function isCenterEmail(email: string) {
   const value = email.trim().toLowerCase();
   return value.includes("center@") || value.endsWith("@center.velvisher.local");
-}
-
-export async function homeForLogin(email: string) {
-  const normalized = email.trim().toLowerCase();
-  try {
-    await connectDB();
-    const user = await User.findOne({ email: normalized }).select("role");
-    if (user?.role === "CENTER" || looksLikeCenterEmail(normalized)) {
-      return "/center/papers";
-    }
-  } catch {
-    if (looksLikeCenterEmail(normalized)) return "/center/papers";
-  }
-  if (looksLikeCenterEmail(normalized)) return "/center/papers";
-  return "/agency";
 }
 
 function isNextRedirect(error: unknown) {
@@ -35,7 +18,7 @@ function isNextRedirect(error: unknown) {
 }
 
 export async function authenticate(email: string, password: string) {
-  const dest = await homeForLogin(email);
+  const dest = isCenterEmail(email) ? "/center/papers" : "/agency";
 
   try {
     const result = await signIn("credentials", {
