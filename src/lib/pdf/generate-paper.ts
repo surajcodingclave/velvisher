@@ -1,7 +1,18 @@
 import PDFDocument from "pdfkit";
+import * as Pdfkit from "pdfkit";
+import Helvetica from "pdfkit/standard-fonts/Helvetica";
+import HelveticaBold from "pdfkit/standard-fonts/HelveticaBold";
 import { createHash } from "crypto";
 import type { ExtractedQuestion } from "@/lib/ai/extract-questions";
 import type { ExamType } from "@/lib/exam-types";
+
+const registerStdFonts = (
+  Pdfkit as unknown as {
+    registerStdFonts: (...fonts: Array<{ name: string }>) => void;
+  }
+).registerStdFonts;
+
+registerStdFonts(Helvetica, HelveticaBold);
 
 export interface PaperMeta {
   title: string;
@@ -238,7 +249,7 @@ export async function generateQuestionPaperPdf(
   });
 
   const chunks: Buffer[] = [];
-  doc.on("data", (chunk) => chunks.push(chunk as Buffer));
+  doc.on("data", (chunk: Buffer) => chunks.push(chunk));
   const done = new Promise<Buffer>((resolve, reject) => {
     doc.on("end", () => resolve(Buffer.concat(chunks)));
     doc.on("error", reject);
