@@ -3,6 +3,7 @@ import Credentials from "next-auth/providers/credentials";
 import bcrypt from "bcryptjs";
 import { z } from "zod";
 import { connectDB } from "@/lib/db";
+import { ensureDemoUsers } from "@/lib/seed-demo";
 import { User } from "@/models/User";
 
 const credentialsSchema = z.object({
@@ -11,10 +12,12 @@ const credentialsSchema = z.object({
 });
 
 export const { handlers, auth, signIn, signOut } = NextAuth({
+  secret: process.env.AUTH_SECRET || process.env.NEXTAUTH_SECRET,
   trustHost: true,
   session: { strategy: "jwt", maxAge: 60 * 60 * 8 },
   pages: {
     signIn: "/login",
+    error: "/login",
   },
   providers: [
     Credentials({
@@ -28,6 +31,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
         if (!parsed.success) return null;
 
         await connectDB();
+        await ensureDemoUsers();
         const user = await User.findOne({
           email: parsed.data.email.toLowerCase(),
           isActive: true,

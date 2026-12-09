@@ -30,7 +30,11 @@ export function LoginForm() {
   const [email, setEmail] = useState("examiner@velvisher.local");
   const [password, setPassword] = useState("Exam@12345");
   const [showPassword, setShowPassword] = useState(false);
-  const [error, setError] = useState("");
+  const [error, setError] = useState(() =>
+    params.get("error") === "Configuration"
+      ? "Server is missing AUTH_SECRET or MONGODB_URI. Add both in Vercel Environment Variables, then redeploy."
+      : ""
+  );
   const [loading, setLoading] = useState(false);
   const [activeRole, setActiveRole] = useState("Agency");
 
@@ -47,7 +51,11 @@ export function LoginForm() {
 
     setLoading(false);
     if (res?.error) {
-      setError("Invalid credentials or inactive account.");
+      setError(
+        res.error === "Configuration"
+          ? "Server is missing AUTH_SECRET or MONGODB_URI. Add both in Vercel Environment Variables, then redeploy."
+          : "Invalid credentials or inactive account."
+      );
       return;
     }
 

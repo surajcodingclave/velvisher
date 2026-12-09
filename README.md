@@ -48,6 +48,23 @@ npm run dev
 
 Open [http://localhost:3000](http://localhost:3000)
 
+## Vercel deploy
+
+Login fails with **Server error / problem with the server configuration** when Auth.js has no secret or MongoDB is not set.
+
+In Vercel → Project → **Settings → Environment Variables**, add for Production (and Preview):
+
+| Name | Value |
+|------|--------|
+| `MONGODB_URI` | MongoDB Atlas connection string (`mongodb+srv://...`). In Atlas, allow Network Access `0.0.0.0/0`. |
+| `AUTH_SECRET` | Random string, e.g. `openssl rand -base64 32` |
+| `NEXTAUTH_SECRET` | Same value as `AUTH_SECRET` |
+| `AUTH_URL` | `https://your-deployment.vercel.app` (no trailing slash) |
+| `PAPER_TOKEN_SECRET` | Another random string |
+| `CRON_SECRET` | Random string for the distribute cron |
+
+Redeploy after saving variables. The first successful login seeds demo users if the database is empty.
+
 ### Demo logins
 
 | Role | Email | Password |
