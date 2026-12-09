@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { connectDB } from "@/lib/db";
 import { applyRateLimit, jsonError, requireSession } from "@/lib/api";
 import { saveExtractedQuestions } from "@/lib/exam-questions";
-import { EXAM_TYPES, type ExamType } from "@/lib/exam-types";
+import { type ExamType } from "@/lib/exam-types";
 import { isAllowedQuestionFile, parseQuestionUpload } from "@/lib/import/parse-question-file";
 import { Exam } from "@/models/Exam";
 import { writeAudit } from "@/lib/security/audit";
@@ -54,9 +54,7 @@ export async function POST(req: NextRequest, { params }: Params) {
     return jsonError("Forbidden", 403);
   }
 
-  const examType = (EXAM_TYPES as readonly string[]).includes(exam.examType || "QA")
-    ? (exam.examType as ExamType)
-    : "QA";
+  const examType: ExamType = exam.examType === "MCQ" ? "MCQ" : "QA";
 
   let parsed;
   try {
@@ -88,5 +86,6 @@ export async function POST(req: NextRequest, { params }: Params) {
     questions: parsed.questions,
     totalMarks,
     source: parsed.source,
+    examType,
   });
 }

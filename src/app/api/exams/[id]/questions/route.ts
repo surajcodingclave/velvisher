@@ -55,29 +55,33 @@ export async function PUT(req: NextRequest, { params }: Params) {
   }
 
   const examType = exam.examType === "MCQ" ? "MCQ" : "QA";
-  const extracted = parsed.data.questions.map((q, i) => {
+  const extracted = [];
+  for (let i = 0; i < parsed.data.questions.length; i++) {
+    const q = parsed.data.questions[i];
     const options = (q.options || []).map((o) => o.trim()).filter(Boolean);
-    let type = q.type;
     if (examType === "MCQ") {
-      type = options.length <= 2 && /true|false/i.test(options.join(" "))
-        ? "TRUE_FALSE"
-        : "MCQ";
-      if (options.length < 2) {
-        throw new Error(`Question ${i + 1} needs at least two options`);
+      if (options.length < 4) {
+        return jsonError(`Question ${i + 1} needs options A, B, C and D`);
+      }
+      if (!["A", "B", "C", "D"].includes((q.answerKey || "").trim().toUpperCase())) {
+        return jsonError(`Question ${i + 1} needs a correct option (A, B, C or D)`);
       }
     }
-    if (examType === "QA") {
-      type = ["SHORT", "LONG", "FILL"].includes(q.type) ? q.type : "SHORT";
-    }
-    return {
+    extracted.push({
       order: i + 1,
-      type,
+      type:
+        examType === "MCQ"
+          ? "MCQ"
+          : ["SHORT", "LONG", "FILL"].includes(q.type)
+            ? q.type
+            : "SHORT",
       text: q.text.trim(),
       options: examType === "MCQ" ? options : [],
       marks: q.marks,
-      answerKey: examType === "MCQ" ? q.answerKey || "" : "",
-    };
-  });
+      answerKey:
+        examType === "MCQ" ? (q.answerKey || "").trim().toUpperCase() : "",
+    });
+  }
 
   try {
     const totalMarks = await saveExtractedQuestions(

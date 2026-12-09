@@ -7,7 +7,7 @@ import { writeAudit } from "@/lib/security/audit";
 import { EXAM_TYPES } from "@/lib/exam-types";
 
 const createSchema = z.object({
-  examType: z.enum(EXAM_TYPES).optional(),
+  examType: z.enum(EXAM_TYPES),
   title: z.string().min(3).max(200),
   subject: z.string().min(2).max(120),
   code: z.string().min(3).max(40),
@@ -74,7 +74,7 @@ export async function POST(req: NextRequest) {
     subject: parsed.data.subject,
     code: parsed.data.code.toUpperCase(),
     instructions: parsed.data.instructions || "",
-    examType: parsed.data.examType || "QA",
+    examType: parsed.data.examType,
     agencyName: parsed.data.agencyName || "VELVISHER Exam Agency",
     academicYear: parsed.data.academicYear || "",
     semester: parsed.data.semester || "",

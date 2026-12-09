@@ -7,7 +7,7 @@ import { Question } from "@/models/Question";
 import { Distribution } from "@/models/Distribution";
 import { Paper } from "@/models/Paper";
 import { writeAudit } from "@/lib/security/audit";
-import { EXAM_TYPES } from "@/lib/exam-types";
+import { EXAM_TYPES, resolveExamType } from "@/lib/exam-types";
 
 const updateSchema = z.object({
   examType: z.enum(EXAM_TYPES).optional(),
@@ -41,7 +41,11 @@ export async function GET(_req: NextRequest, { params }: Params) {
   const questions = await Question.find({ examId: id }).sort({ order: 1 }).lean();
   const distributions = await Distribution.find({ examId: id }).lean();
 
-  return NextResponse.json({ exam, questions, distributions });
+  return NextResponse.json({
+    exam: { ...exam, examType: resolveExamType(exam.examType) },
+    questions,
+    distributions,
+  });
 }
 
 export async function PATCH(req: NextRequest, { params }: Params) {

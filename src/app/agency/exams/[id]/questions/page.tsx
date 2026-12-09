@@ -4,32 +4,21 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { ExamWizardStepper } from "@/components/exam-wizard-stepper";
+import { McqQuestionBuilder } from "@/components/mcq-question-builder";
+import { QaQuestionBuilder } from "@/components/qa-question-builder";
 import {
-  QuestionBuilderList,
-  newDraftQuestion,
+  newMcqDraft,
+  newQaDraft,
   padOptions,
+  toMcqDraft,
+  toQaDraft,
   type DraftQuestion,
-} from "@/components/question-builder";
+} from "@/components/question-draft";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { EXAM_TYPE_LABELS, type ExamType } from "@/lib/exam-types";
+import { EXAM_TYPE_LABELS, resolveExamType, type ExamType } from "@/lib/exam-types";
 import { cn } from "@/lib/utils";
 import { FileSpreadsheet, FileText, Save } from "lucide-react";
-
-function toDraft(
-  list: Array<Partial<DraftQuestion> & { order?: number }>,
-  examType: ExamType
-): DraftQuestion[] {
-  return list.map((q, i) => ({
-    key: `loaded-${i}-${q.order || i + 1}`,
-    order: q.order || i + 1,
-    type: examType === "MCQ" ? "MCQ" : q.type || "SHORT",
-    text: q.text || "",
-    options: examType === "MCQ" ? padOptions(q.options) : [],
-    marks: Number(q.marks) || 1,
-    answerKey: q.answerKey || "",
-  }));
-}
 
 export default function ExamQuestionsPage() {
   const params = useParams<{ id: string }>();
@@ -38,10 +27,8 @@ export default function ExamQuestionsPage() {
   const excelRef = useRef<HTMLInputElement>(null);
   const wordRef = useRef<HTMLInputElement>(null);
   const [title, setTitle] = useState("");
-  const [examType, setExamType] = useState<ExamType>("QA");
-  const [questions, setQuestions] = useState<DraftQuestion[]>([
-    newDraftQuestion("QA", 1),
-  ]);
+  const [examType, setExamType] = useState<ExamType | null>(null);
+  const [questions, setQuestions] = useState<DraftQuestion[]>([]);
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
@@ -52,11 +39,16 @@ export default function ExamQuestionsPage() {
     async function load() {
       const res = await fetch(`/api/exams/${examId}`);
       const data = await res.json();
-      const type: ExamType = data.exam?.examType === "MCQ" ? "MCQ" : "QA";
+      const type = resolveExamType(data.exam?.examType);
       setTitle(data.exam?.title || "");
       setExamType(type);
-      const loaded = toDraft(data.questions || [], type);
-      setQuestions(loaded.length ? loaded : [newDraftQuestion(type, 1)]);
+      const loaded =
+        type === "MCQ"
+          ? toMcqDraft(data.questions || [])
+          : toQaDraft(data.questions || []);
+      setQuestions(
+        loaded.length ? loaded : [type === "MCQ" ? newMcqDraft(1) : newQaDraft(1)]
+      );
     }
     load();
   }, [examId]);
@@ -67,14 +59,14 @@ export default function ExamQuestionsPage() {
   );
 
   async function importFile(file: File | null) {
-    if (!file) return;
+    if (!file || !examType) return;
     setUploading(true);
     setError("");
     setMessage("");
     setFileName(file.name);
     const body = new FormData();
     body.append("file", file);
-    body.append("defaultMarks", "2");
+    body.append("defaultMarks", examType === "MCQ" ? "1" : "2");
     const res = await fetch(`/api/exams/${examId}/import`, {
       method: "POST",
       body,
@@ -88,20 +80,39 @@ export default function ExamQuestionsPage() {
       return;
     }
     setMessage(`Imported ${data.questions.length} questions.`);
-    setQuestions(toDraft(data.questions || [], examType));
+    const type = resolveExamType(data.examType || examType);
+    setExamType(type);
+    setQuestions(
+      type === "MCQ"
+        ? toMcqDraft(data.questions || [])
+        : toQaDraft(data.questions || [])
+    );
   }
 
   async function saveBank() {
-    const payload = questions
-      .filter((q) => q.text.trim())
-      .map((q, i) => ({
-        order: i + 1,
-        type: examType === "MCQ" ? "MCQ" : q.type,
-        text: q.text.trim(),
-        options: examType === "MCQ" ? padOptions(q.options) : [],
-        marks: q.marks,
-        answerKey: q.answerKey,
-      }));
+    if (!examType) return false;
+    const payload =
+      examType === "MCQ"
+        ? questions
+            .filter((q) => q.text.trim())
+            .map((q, i) => ({
+              order: i + 1,
+              type: "MCQ" as const,
+              text: q.text.trim(),
+              options: padOptions(q.options),
+              marks: q.marks,
+              answerKey: q.answerKey,
+            }))
+        : questions
+            .filter((q) => q.text.trim())
+            .map((q, i) => ({
+              order: i + 1,
+              type: "SHORT" as const,
+              text: q.text.trim(),
+              options: [] as string[],
+              marks: q.marks,
+              answerKey: "",
+            }));
 
     if (!payload.length) {
       setError("Enter the first question before saving.");
@@ -109,11 +120,20 @@ export default function ExamQuestionsPage() {
     }
 
     if (examType === "MCQ") {
-      const weak = payload.find(
-        (q) => q.options.filter((o) => o.trim()).length < 2
+      const missingOptions = payload.find(
+        (q) => q.options.filter((o) => o.trim()).length < 4
       );
-      if (weak) {
-        setError(`Question ${weak.order} needs option text for at least A and B.`);
+      if (missingOptions) {
+        setError(
+          `Question ${missingOptions.order} needs all four options (A, B, C and D).`
+        );
+        return false;
+      }
+      const missingAnswer = payload.find(
+        (q) => !["A", "B", "C", "D"].includes(q.answerKey)
+      );
+      if (missingAnswer) {
+        setError(`Question ${missingAnswer.order} needs a correct option.`);
         return false;
       }
     }
@@ -133,23 +153,33 @@ export default function ExamQuestionsPage() {
       return false;
     }
     setMessage(`Saved ${data.questions.length} questions.`);
-    setQuestions(toDraft(data.questions || [], examType));
+    setQuestions(
+      examType === "MCQ"
+        ? toMcqDraft(data.questions || [])
+        : toQaDraft(data.questions || [])
+    );
     return true;
   }
 
   const working = uploading || saving;
+
+  if (!examType) {
+    return <p className="text-sm text-[#64748b]">Loading questions…</p>;
+  }
+
+  const isMcq = examType === "MCQ";
 
   return (
     <div className="w-full space-y-6 fade-up">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h1 className="text-[28px] font-semibold tracking-tight text-[#0f172a]">
-            {title || "Exam questions"}
+            {title || (isMcq ? "MCQ questions" : "Exam questions")}
           </h1>
           <p className="text-sm text-[#64748b]">
-            {examType === "MCQ"
-              ? "Add each MCQ with four options and the correct answer, then add the next question."
-              : "Add each written question in the box below. No options are needed for Q&A papers."}{" "}
+            {isMcq
+              ? "This is the MCQ paper. Enter the question, four options, and the correct option."
+              : "This is the written Q&A paper. Enter each question in the box. Options are not used."}{" "}
             You can also import from Excel or Word.
           </p>
         </div>
@@ -207,9 +237,7 @@ export default function ExamQuestionsPage() {
         <p
           className={cn(
             "rounded-[10px] px-3 py-2 text-sm",
-            error
-              ? "bg-red-50 text-red-700"
-              : "bg-emerald-50 text-emerald-800"
+            error ? "bg-red-50 text-red-700" : "bg-emerald-50 text-emerald-800"
           )}
         >
           {uploading ? "Importing file…" : error || message}
@@ -217,11 +245,11 @@ export default function ExamQuestionsPage() {
       )}
 
       <section className="card p-5 sm:p-6">
-        <QuestionBuilderList
-          examType={examType}
-          questions={questions}
-          onChange={setQuestions}
-        />
+        {isMcq ? (
+          <McqQuestionBuilder questions={questions} onChange={setQuestions} />
+        ) : (
+          <QaQuestionBuilder questions={questions} onChange={setQuestions} />
+        )}
       </section>
 
       <div className="flex flex-wrap items-center justify-between gap-3">

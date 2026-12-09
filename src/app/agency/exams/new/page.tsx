@@ -93,8 +93,8 @@ export default function NewExamPage() {
                 <p className="font-semibold text-[#0f172a]">{EXAM_TYPE_LABELS[type]}</p>
                 <p className="mt-1 text-xs text-[#64748b]">
                   {type === "MCQ"
-                    ? "Multiple choice only — upload options in Excel or Word."
-                    : "Short, long, and fill-in questions with writing lines."}
+                    ? "Four options (A–D) plus the correct option for every question."
+                    : "Written questions only — no option boxes."}
                 </p>
               </button>
             ))}

@@ -6,6 +6,10 @@ export const EXAM_TYPE_LABELS: Record<ExamType, string> = {
   QA: "Question & answer",
 };
 
+export function resolveExamType(value: unknown): ExamType {
+  return value === "MCQ" ? "MCQ" : "QA";
+}
+
 export function normalizeTypeForExam(
   examType: ExamType,
   type: string,
