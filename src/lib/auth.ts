@@ -7,14 +7,30 @@ import { ensureDemoUsers } from "@/lib/seed-demo";
 import { User } from "@/models/User";
 
 const credentialsSchema = z.object({
-  email: z.email(),
+  email: z.string().trim().toLowerCase().min(3),
   password: z.string().min(6),
 });
+
+const sessionCookie =
+  process.env.VERCEL === "1"
+    ? "__Secure-authjs.session-token"
+    : "authjs.session-token";
 
 export const { handlers, auth, signIn, signOut } = NextAuth({
   secret: process.env.AUTH_SECRET || process.env.NEXTAUTH_SECRET,
   trustHost: true,
   session: { strategy: "jwt", maxAge: 60 * 60 * 8 },
+  cookies: {
+    sessionToken: {
+      name: sessionCookie,
+      options: {
+        httpOnly: true,
+        sameSite: "lax",
+        path: "/",
+        secure: process.env.VERCEL === "1",
+      },
+    },
+  },
   pages: {
     signIn: "/login",
     error: "/login",
@@ -30,30 +46,35 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
         const parsed = credentialsSchema.safeParse(raw);
         if (!parsed.success) return null;
 
-        await connectDB();
-        await ensureDemoUsers();
-        const user = await User.findOne({
-          email: parsed.data.email.toLowerCase(),
-          isActive: true,
-        });
-        if (!user) return null;
+        try {
+          await connectDB();
+          await ensureDemoUsers();
+          const user = await User.findOne({
+            email: parsed.data.email.toLowerCase(),
+            isActive: true,
+          });
+          if (!user) return null;
 
-        const valid = await bcrypt.compare(
-          parsed.data.password,
-          user.passwordHash
-        );
-        if (!valid) return null;
+          const valid = await bcrypt.compare(
+            parsed.data.password,
+            user.passwordHash
+          );
+          if (!valid) return null;
 
-        user.lastLoginAt = new Date();
-        await user.save();
+          user.lastLoginAt = new Date();
+          await user.save();
 
-        return {
-          id: user._id.toString(),
-          name: user.name,
-          email: user.email,
-          role: user.role,
-          centerId: user.centerId ? user.centerId.toString() : null,
-        };
+          return {
+            id: user._id.toString(),
+            name: user.name,
+            email: user.email,
+            role: user.role,
+            centerId: user.centerId ? user.centerId.toString() : null,
+          };
+        } catch (err) {
+          console.error("LOGIN_FAILED", err);
+          throw err;
+        }
       },
     }),
   ],

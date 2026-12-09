@@ -1,8 +1,8 @@
 "use client";
 
 import { FormEvent, useState } from "react";
-import { signIn } from "next-auth/react";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useSearchParams } from "next/navigation";
+import { authenticate } from "@/app/login/actions";
 import { motion } from "framer-motion";
 import { Button } from "@/components/ui/button";
 import { Input, Label } from "@/components/ui/input";
@@ -25,14 +25,13 @@ const ACCOUNTS = [
 ];
 
 export function LoginForm() {
-  const router = useRouter();
   const params = useSearchParams();
   const [email, setEmail] = useState("examiner@velvisher.local");
   const [password, setPassword] = useState("Exam@12345");
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState(() =>
     params.get("error") === "Configuration"
-      ? "Server is missing AUTH_SECRET or MONGODB_URI. Add both in Vercel Environment Variables, then redeploy."
+      ?         "Vercel is missing AUTH_SECRET or MONGODB_URI. Laptop .env is not used on Vercel — add variables in Vercel → Settings → Environment Variables, then Redeploy."
       : ""
   );
   const [loading, setLoading] = useState(false);
@@ -43,25 +42,15 @@ export function LoginForm() {
     setLoading(true);
     setError("");
 
-    const res = await signIn("credentials", {
-      email,
-      password,
-      redirect: false,
-    });
-
+    const res = await authenticate(email, password, params.get("callbackUrl"));
     setLoading(false);
-    if (res?.error) {
+    if (res && !res.ok) {
       setError(
         res.error === "Configuration"
-          ? "Server is missing AUTH_SECRET or MONGODB_URI. Add both in Vercel Environment Variables, then redeploy."
-          : "Invalid credentials or inactive account."
+          ? "Vercel AUTH_SECRET / MONGODB_URI is missing on this deployment. Confirm Production env vars and Redeploy."
+          : "Login failed. Atlas must allow 0.0.0.0/0, MONGODB_URI must be mongodb+srv (not localhost), then Redeploy."
       );
-      return;
     }
-
-    const fallback = email.includes("center@") ? "/centers" : "/agency";
-    router.push(params.get("callbackUrl") || fallback);
-    router.refresh();
   }
 
   return (

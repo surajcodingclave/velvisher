@@ -27,10 +27,27 @@ export async function middleware(req: NextRequest) {
   const needsAuth = protectedPrefixes.some((p) => pathname.startsWith(p));
   if (!needsAuth) return NextResponse.next();
 
-  const token = await getToken({
-    req,
-    secret: process.env.AUTH_SECRET || process.env.NEXTAUTH_SECRET,
-  });
+  const secret = process.env.AUTH_SECRET || process.env.NEXTAUTH_SECRET;
+  const cookieNames = [
+    "__Secure-authjs.session-token",
+    "authjs.session-token",
+    "__Secure-next-auth.session-token",
+    "next-auth.session-token",
+  ];
+  let token = null;
+  for (const cookieName of cookieNames) {
+    try {
+      token = await getToken({
+        req,
+        secret,
+        cookieName,
+        salt: cookieName,
+      });
+      if (token) break;
+    } catch {
+      token = null;
+    }
+  }
 
   if (!token) {
     const login = new URL("/login", req.url);
@@ -57,11 +74,15 @@ export async function middleware(req: NextRequest) {
 
 export const config = {
   matcher: [
+    "/agency",
     "/agency/:path*",
+    "/centers",
     "/centers/:path*",
+    "/dashboard",
     "/dashboard/:path*",
     "/examiner/:path*",
     "/center/:path*",
+    "/admin",
     "/admin/:path*",
   ],
 };

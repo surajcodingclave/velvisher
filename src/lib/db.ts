@@ -1,4 +1,7 @@
+import dns from "node:dns";
 import mongoose from "mongoose";
+
+dns.setDefaultResultOrder("ipv4first");
 
 interface MongooseCache {
   conn: typeof mongoose | null;
@@ -30,9 +33,16 @@ export async function connectDB() {
   if (!cached.promise) {
     cached.promise = mongoose.connect(uri, {
       bufferCommands: false,
+      serverSelectionTimeoutMS: 10000,
+      maxPoolSize: 5,
     });
   }
 
-  cached.conn = await cached.promise;
+  try {
+    cached.conn = await cached.promise;
+  } catch (err) {
+    cached.promise = null;
+    throw err;
+  }
   return cached.conn;
 }

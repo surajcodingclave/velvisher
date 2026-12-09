@@ -2,47 +2,54 @@ import bcrypt from "bcryptjs";
 import { Center } from "@/models/Center";
 import { User } from "@/models/User";
 
-let seeded = false;
-
 export async function ensureDemoUsers() {
-  if (seeded) return;
-  const count = await User.countDocuments();
-  if (count > 0) {
-    seeded = true;
-    return;
-  }
+  const passwordHash = await bcrypt.hash("Exam@12345", 12);
 
-  const centers = await Center.insertMany([
-    {
+  let center = await Center.findOne({ code: "NTH-01" });
+  if (!center) {
+    center = await Center.create({
       name: "North Campus Hall",
       code: "NTH-01",
       city: "Delhi",
       address: "Block A, North Campus",
       capacity: 320,
-    },
-  ]);
+    });
+  }
 
-  const passwordHash = await bcrypt.hash("Exam@12345", 12);
-  await User.insertMany([
+  const accounts = [
     {
       name: "Lead Examiner",
       email: "examiner@velvisher.local",
-      passwordHash,
-      role: "EXAMINER",
+      role: "EXAMINER" as const,
+      centerId: undefined,
     },
     {
       name: "North Center Officer",
       email: "center@velvisher.local",
-      passwordHash,
-      role: "CENTER",
-      centerId: centers[0]._id,
+      role: "CENTER" as const,
+      centerId: center._id,
     },
     {
       name: "System Admin",
       email: "admin@velvisher.local",
-      passwordHash,
-      role: "ADMIN",
+      role: "ADMIN" as const,
+      centerId: undefined,
     },
-  ]);
-  seeded = true;
+  ];
+
+  for (const account of accounts) {
+    await User.findOneAndUpdate(
+      { email: account.email },
+      {
+        $set: {
+          name: account.name,
+          passwordHash,
+          role: account.role,
+          isActive: true,
+          ...(account.centerId ? { centerId: account.centerId } : {}),
+        },
+      },
+      { upsert: true }
+    );
+  }
 }
