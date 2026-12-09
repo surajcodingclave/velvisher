@@ -1,0 +1,72 @@
+import NextAuth from "next-auth";
+import Credentials from "next-auth/providers/credentials";
+import bcrypt from "bcryptjs";
+import { z } from "zod";
+import { connectDB } from "@/lib/db";
+import { User } from "@/models/User";
+
+const credentialsSchema = z.object({
+  email: z.email(),
+  password: z.string().min(6),
+});
+
+export const { handlers, auth, signIn, signOut } = NextAuth({
+  trustHost: true,
+  session: { strategy: "jwt", maxAge: 60 * 60 * 8 },
+  pages: {
+    signIn: "/login",
+  },
+  providers: [
+    Credentials({
+      name: "Credentials",
+      credentials: {
+        email: { label: "Email", type: "email" },
+        password: { label: "Password", type: "password" },
+      },
+      async authorize(raw) {
+        const parsed = credentialsSchema.safeParse(raw);
+        if (!parsed.success) return null;
+
+        await connectDB();
+        const user = await User.findOne({
+          email: parsed.data.email.toLowerCase(),
+          isActive: true,
+        });
+        if (!user) return null;
+
+        const valid = await bcrypt.compare(
+          parsed.data.password,
+          user.passwordHash
+        );
+        if (!valid) return null;
+
+        user.lastLoginAt = new Date();
+        await user.save();
+
+        return {
+          id: user._id.toString(),
+          name: user.name,
+          email: user.email,
+          role: user.role,
+          centerId: user.centerId ? user.centerId.toString() : null,
+        };
+      },
+    }),
+  ],
+  callbacks: {
+    async jwt({ token, user }) {
+      if (user) {
+        token.id = user.id!;
+        token.role = user.role;
+        token.centerId = user.centerId ?? null;
+      }
+      return token;
+    },
+    async session({ session, token }) {
+      session.user.id = token.id;
+      session.user.role = token.role;
+      session.user.centerId = token.centerId ?? null;
+      return session;
+    },
+  },
+});

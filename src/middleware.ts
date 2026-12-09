@@ -1,0 +1,67 @@
+import { NextResponse } from "next/server";
+import type { NextRequest } from "next/server";
+import { getToken } from "next-auth/jwt";
+
+const protectedPrefixes = ["/agency", "/centers", "/dashboard", "/examiner", "/center", "/admin"];
+
+function legacyPath(pathname: string) {
+  if (pathname === "/dashboard" || pathname === "/admin" || pathname === "/admin/security") {
+    return "/agency";
+  }
+  if (pathname === "/center/papers" || pathname.startsWith("/center/")) return "/centers";
+  if (pathname === "/admin/centers") return "/centers";
+  if (pathname === "/examiner/exams") return "/agency/exams";
+  const examDetail = pathname.match(/^\/examiner\/exams\/([^/]+)$/);
+  if (examDetail) return `/agency/exams/${examDetail[1]}/questions`;
+  if (pathname.startsWith("/examiner/")) {
+    return pathname.replace(/^\/examiner/, "/agency");
+  }
+  return null;
+}
+
+export async function middleware(req: NextRequest) {
+  const { pathname } = req.nextUrl;
+  const legacy = legacyPath(pathname);
+  if (legacy) return NextResponse.redirect(new URL(legacy, req.url));
+
+  const needsAuth = protectedPrefixes.some((p) => pathname.startsWith(p));
+  if (!needsAuth) return NextResponse.next();
+
+  const token = await getToken({
+    req,
+    secret: process.env.AUTH_SECRET,
+  });
+
+  if (!token) {
+    const login = new URL("/login", req.url);
+    login.searchParams.set("callbackUrl", pathname);
+    return NextResponse.redirect(login);
+  }
+
+  const role = token.role as string;
+
+  if (pathname.startsWith("/agency") && !["ADMIN", "EXAMINER"].includes(role)) {
+    return NextResponse.redirect(new URL("/centers", req.url));
+  }
+
+  if (pathname.startsWith("/agency/exams") && role === "CENTER") {
+    return NextResponse.redirect(new URL("/centers", req.url));
+  }
+
+  const response = NextResponse.next();
+  response.headers.set("X-Frame-Options", "DENY");
+  response.headers.set("X-Content-Type-Options", "nosniff");
+  response.headers.set("Referrer-Policy", "strict-origin-when-cross-origin");
+  return response;
+}
+
+export const config = {
+  matcher: [
+    "/agency/:path*",
+    "/centers/:path*",
+    "/dashboard/:path*",
+    "/examiner/:path*",
+    "/center/:path*",
+    "/admin/:path*",
+  ],
+};

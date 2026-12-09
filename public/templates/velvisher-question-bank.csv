@@ -1,0 +1,6 @@
+Order,Question,Type,OptionA,OptionB,OptionC,OptionD,Marks,AnswerKey
+1,Which layer of the OSI model handles routing?,MCQ,Physical,Network,Session,Presentation,2,B
+2,Define an operating system.,SHORT,,,,,3,
+3,Explain process scheduling with examples.,LONG,,,,,10,
+4,Virtual memory is managed by the ______.,FILL,,,,,2,
+5,HTTP uses TCP by default.,TRUE_FALSE,True,False,,,1,True

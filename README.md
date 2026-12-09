@@ -1,36 +1,85 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# VELVISHER — Examination Management System
 
-## Getting Started
+Next.js + MongoDB system where examiners paste questions, AI structures them into a proper paper, PDFs are generated, and papers auto-release to all assigned centers at the scheduled time.
 
-First, run the development server:
+## Stack
+
+- Next.js 16 (App Router)
+- MongoDB + Mongoose
+- Auth.js (credentials + JWT sessions)
+- PDFKit question-paper generation
+- Local AI extractor (+ optional OpenAI)
+- Role-based access: `ADMIN` · `EXAMINER` · `CENTER`
+
+## Setup
+
+1. Install dependencies
+
+```bash
+npm install
+```
+
+2. Configure env
+
+Copy `.env.example` to `.env.local` and set:
+
+```env
+MONGODB_URI=mongodb://127.0.0.1:27017/velvisher-ems
+# or MongoDB Atlas:
+# MONGODB_URI=mongodb+srv://USER:PASS@cluster.mongodb.net/velvisher-ems
+AUTH_SECRET=long-random-secret
+PAPER_TOKEN_SECRET=another-long-random-secret
+CRON_SECRET=cron-secret
+# optional
+# OPENAI_API_KEY=sk-...
+```
+
+3. Seed demo users + centers
+
+```bash
+npm run seed
+```
+
+4. Run
 
 ```bash
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Open [http://localhost:3000](http://localhost:3000)
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+### Demo logins
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+| Role | Email | Password |
+|------|-------|----------|
+| Examiner | examiner@velvisher.local | Exam@12345 |
+| Center | center@velvisher.local | Exam@12345 |
+| Admin | admin@velvisher.local | Exam@12345 |
 
-## Learn More
+## Flow
 
-To learn more about Next.js, take a look at the following resources:
+1. Examiner creates an exam
+2. Pastes free-form questions → **Extract with AI**
+3. **Generate PDF** paper
+4. Selects centers + schedule → papers stay sealed
+5. At `releaseAt`, cron/poll unlocks papers for every center
+6. Center downloads checksummed PDF
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+## Auto distribution
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+Call on a schedule (every minute recommended):
 
-## Deploy on Vercel
+```bash
+curl -X POST -H "Authorization: Bearer YOUR_CRON_SECRET" http://localhost:3000/api/distribute/cron
+```
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+Center dashboard also opportunistically releases due papers on refresh.
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+## Security included
+
+- RBAC middleware + API checks
+- Rate limiting on sensitive routes
+- Audit logs in MongoDB
+- Time-locked paper vault
+- SHA-256 PDF checksums
+- `no-store` downloads + hardened headers

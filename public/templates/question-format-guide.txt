@@ -1,0 +1,38 @@
+VELVISHER — Question upload format
+==================================
+
+Exam types (choose when creating the exam)
+------------------------------------------
+• MCQ — objective paper with bubbles on the PDF
+• Question & answer (QA) — written answers with ruled lines
+
+Option A — Excel or CSV (recommended)
+-------------------------------------
+Save as .xlsx or use the sample CSV in this folder.
+
+Required column headers (row 1):
+  Order | Question | Type | OptionA | OptionB | OptionC | OptionD | Marks | AnswerKey
+
+Type values: MCQ, SHORT, LONG, FILL, TRUE_FALSE
+For QA exams, leave option columns blank except for TRUE_FALSE.
+
+Option B — Microsoft Word (.docx)
+-----------------------------------
+Use numbered questions and option lines:
+
+Q1. Which of the following is a kernel function?
+a) Device driver scheduling
+b) HTML rendering
+c) Spreadsheet formula
+d) Email sorting
+[2 marks]
+
+Q2. Define deadlock. [3 marks]
+
+Rules:
+• Start each question with Q1. Q2. or 1. 2.
+• Options: a) b) c) d) or A) B) C) D)
+• Marks in [2 marks] at the end of the question line
+• After upload, the AI parser structures questions and generates the PDF
+
+Download sample: /templates/velvisher-question-bank.csv
