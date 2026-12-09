@@ -2,13 +2,22 @@ import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
 import { getToken } from "next-auth/jwt";
 
-const protectedPrefixes = ["/agency", "/centers", "/dashboard", "/examiner", "/center", "/admin"];
+function matchesPath(pathname: string, prefix: string) {
+  return pathname === prefix || pathname.startsWith(`${prefix}/`);
+}
+
+function isCenterAccount(token: { role?: unknown; email?: unknown }) {
+  const role = String(token.role || "");
+  if (role === "EXAMINER" || role === "ADMIN") return false;
+  if (role === "CENTER") return true;
+  const email = String(token.email || "").toLowerCase();
+  return email.includes("center@") || email.endsWith("@center.velvisher.local");
+}
 
 function legacyPath(pathname: string) {
   if (pathname === "/dashboard" || pathname === "/admin" || pathname === "/admin/security") {
     return "/agency";
   }
-  if (pathname === "/admin/centers") return "/centers";
   if (pathname === "/examiner/exams") return "/agency/exams";
   const examDetail = pathname.match(/^\/examiner\/exams\/([^/]+)$/);
   if (examDetail) return `/agency/exams/${examDetail[1]}/questions`;
@@ -18,21 +27,18 @@ function legacyPath(pathname: string) {
   return null;
 }
 
-function isCenterAccount(token: { role?: unknown; email?: unknown; centerId?: unknown }) {
-  const role = String(token.role || "");
-  const email = String(token.email || "").toLowerCase();
-  if (role === "CENTER") return true;
-  if (token.centerId) return true;
-  if (email.includes("center@") || email.endsWith("@center.velvisher.local")) return true;
-  return false;
-}
-
 export async function middleware(req: NextRequest) {
   const { pathname } = req.nextUrl;
   const legacy = legacyPath(pathname);
   if (legacy) return NextResponse.redirect(new URL(legacy, req.url));
 
-  const needsAuth = protectedPrefixes.some((p) => pathname.startsWith(p));
+  const needsAuth =
+    matchesPath(pathname, "/agency") ||
+    matchesPath(pathname, "/centers") ||
+    matchesPath(pathname, "/dashboard") ||
+    matchesPath(pathname, "/examiner") ||
+    matchesPath(pathname, "/center") ||
+    matchesPath(pathname, "/admin");
   if (!needsAuth) return NextResponse.next();
 
   const secret = process.env.AUTH_SECRET || process.env.NEXTAUTH_SECRET;
@@ -48,26 +54,29 @@ export async function middleware(req: NextRequest) {
   }
 
   if (!token) {
-    const login = new URL("/login", req.url);
-    return NextResponse.redirect(login);
+    return NextResponse.redirect(new URL("/login", req.url));
   }
 
-  const role = String(token.role || "");
   const centerUser = isCenterAccount(token);
-  const onCenterPanel = pathname === "/center" || pathname.startsWith("/center/");
+
+  if (matchesPath(pathname, "/centers") || pathname === "/admin/centers") {
+    return NextResponse.redirect(
+      new URL(centerUser ? "/center/papers" : "/agency/centers", req.url)
+    );
+  }
+
+  const onCenterPanel = matchesPath(pathname, "/center");
   const onAgencyPanel =
-    pathname.startsWith("/agency") ||
-    pathname === "/centers" ||
-    pathname.startsWith("/centers/") ||
-    pathname.startsWith("/dashboard") ||
-    pathname.startsWith("/examiner") ||
-    pathname.startsWith("/admin");
+    matchesPath(pathname, "/agency") ||
+    matchesPath(pathname, "/dashboard") ||
+    matchesPath(pathname, "/examiner") ||
+    matchesPath(pathname, "/admin");
 
   if (centerUser && onAgencyPanel) {
     return NextResponse.redirect(new URL("/center/papers", req.url));
   }
 
-  if (!centerUser && onCenterPanel && (role === "EXAMINER" || role === "ADMIN")) {
+  if (!centerUser && onCenterPanel) {
     return NextResponse.redirect(new URL("/agency", req.url));
   }
 

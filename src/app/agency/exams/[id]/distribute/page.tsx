@@ -63,7 +63,7 @@ export default function ExamDistributePage() {
       return;
     }
     setMessage("Exam scheduled — papers will auto-release to selected centers.");
-    setTimeout(() => router.push("/centers"), 1200);
+    setTimeout(() => router.push("/agency/centers"), 1200);
   }
 
   return (

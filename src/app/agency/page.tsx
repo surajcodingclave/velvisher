@@ -51,7 +51,7 @@ export default function AgencyPage() {
                 <Plus size={16} /> New exam
               </Button>
             </Link>
-            <Link href="/centers">
+            <Link href="/agency/centers">
               <Button variant="secondary">View centers</Button>
             </Link>
           </>

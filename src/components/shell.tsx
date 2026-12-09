@@ -38,7 +38,7 @@ function navForRole(role: string) {
     workspace: [
       { href: "/agency/exams", label: "Exams", icon: ClipboardList },
       { href: "/agency/exams/new", label: "New exam", icon: Plus, exact: true },
-      { href: "/centers", label: "All centers", icon: Building2, exact: true },
+      { href: "/agency/centers", label: "All centers", icon: Building2, exact: true },
     ],
   };
 }
@@ -162,7 +162,7 @@ function ShellNav({ children }: { children: React.ReactNode }) {
 
   const title = pathname.startsWith("/center/papers")
     ? "Paper vault"
-    : pathname.startsWith("/centers")
+    : pathname.startsWith("/agency/centers") || pathname.startsWith("/centers")
     ? "All centers"
     : pathname.startsWith("/agency/exams/new")
       ? "New exam"
