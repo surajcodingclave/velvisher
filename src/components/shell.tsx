@@ -94,8 +94,16 @@ function SidebarBody({
   const session = useSession();
   const data = session?.data;
   const pathname = usePathname();
-  const role = data?.user?.role || "EXAMINER";
-  const nav = navForRole(role);
+  const role = data?.user?.role || "";
+  const email = data?.user?.email?.toLowerCase() || "";
+  const resolvedRole =
+    role === "CENTER" ||
+    Boolean(data?.user?.centerId) ||
+    email.includes("center@") ||
+    email.endsWith("@center.velvisher.local")
+      ? "CENTER"
+      : role || "EXAMINER";
+  const nav = navForRole(resolvedRole);
 
   return (
     <>
@@ -107,7 +115,7 @@ function SidebarBody({
           <p className="mt-3 text-sm font-semibold text-white">VELVISHER</p>
           <p className="mt-0.5 text-xs text-[#9aa8c7]">Exam Control Agency</p>
           <p className="mt-3 text-[11px] uppercase tracking-[0.12em] text-[#7d8db0]">
-            {role}
+            {resolvedRole || "…"}
           </p>
         </div>
       </div>
@@ -220,7 +228,12 @@ function ShellNav({ children }: { children: React.ReactNode }) {
               </div>
             </div>
             <span className="rounded-full bg-[#eceefe] px-3 py-1 text-xs font-semibold text-[#4f6ef7]">
-              {data?.user?.role || "USER"}
+              {data?.user?.role ||
+                (data?.user?.email?.toLowerCase().includes("center")
+                  ? "CENTER"
+                  : data?.user
+                    ? "EXAMINER"
+                    : "…")}
             </span>
           </div>
         </header>

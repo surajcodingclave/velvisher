@@ -18,6 +18,15 @@ function legacyPath(pathname: string) {
   return null;
 }
 
+function isCenterAccount(token: { role?: unknown; email?: unknown; centerId?: unknown }) {
+  const role = String(token.role || "");
+  const email = String(token.email || "").toLowerCase();
+  if (role === "CENTER") return true;
+  if (token.centerId) return true;
+  if (email.includes("center@") || email.endsWith("@center.velvisher.local")) return true;
+  return false;
+}
+
 export async function middleware(req: NextRequest) {
   const { pathname } = req.nextUrl;
   const legacy = legacyPath(pathname);
@@ -50,24 +59,26 @@ export async function middleware(req: NextRequest) {
 
   if (!token) {
     const login = new URL("/login", req.url);
-    login.searchParams.set("callbackUrl", pathname);
     return NextResponse.redirect(login);
   }
 
-  const role = token.role as string;
+  const role = String(token.role || "");
+  const centerUser = isCenterAccount(token);
+  const onCenterPanel = pathname === "/center" || pathname.startsWith("/center/");
+  const onAgencyPanel =
+    pathname.startsWith("/agency") ||
+    pathname === "/centers" ||
+    pathname.startsWith("/centers/") ||
+    pathname.startsWith("/dashboard") ||
+    pathname.startsWith("/examiner") ||
+    pathname.startsWith("/admin");
 
-  if (role === "CENTER") {
-    const onCenterHome =
-      pathname === "/center/papers" || pathname.startsWith("/center/");
-    if (!onCenterHome) {
-      return NextResponse.redirect(new URL("/center/papers", req.url));
-    }
-  } else if (pathname.startsWith("/center")) {
-    return NextResponse.redirect(new URL("/centers", req.url));
+  if (centerUser && onAgencyPanel) {
+    return NextResponse.redirect(new URL("/center/papers", req.url));
   }
 
-  if (pathname.startsWith("/agency") && !["ADMIN", "EXAMINER"].includes(role)) {
-    return NextResponse.redirect(new URL("/center/papers", req.url));
+  if (!centerUser && onCenterPanel && (role === "EXAMINER" || role === "ADMIN")) {
+    return NextResponse.redirect(new URL("/agency", req.url));
   }
 
   const response = NextResponse.next();
@@ -86,6 +97,7 @@ export const config = {
     "/dashboard",
     "/dashboard/:path*",
     "/examiner/:path*",
+    "/center",
     "/center/:path*",
     "/admin",
     "/admin/:path*",

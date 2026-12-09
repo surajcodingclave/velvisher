@@ -90,5 +90,15 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
       session.user.centerId = token.centerId ?? null;
       return session;
     },
+    async redirect({ url, baseUrl }) {
+      const dest = url.startsWith("/") ? `${baseUrl}${url}` : url;
+      try {
+        const parsed = new URL(dest);
+        if (parsed.origin !== new URL(baseUrl).origin) return baseUrl;
+        return parsed.toString();
+      } catch {
+        return baseUrl;
+      }
+    },
   },
 });

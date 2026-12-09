@@ -209,11 +209,7 @@ export default function CentersPage() {
     <div className="fade-up space-y-8">
       <PageHeader
         title="All centers"
-        subtitle={
-          role === "CENTER"
-            ? "Your center vault is below. Download and print the PDF when it unlocks."
-            : "Add complete center details. A login ID and password is generated so the center can print papers."
-        }
+        subtitle="Add complete center details. A login ID and password is generated so the center can print papers."
         actions={
           canManage ? (
             <Button onClick={openAdd}>
@@ -229,7 +225,7 @@ export default function CentersPage() {
         <StatCard label="Queued papers" value={papers.length} />
       </div>
 
-      {(role === "CENTER" || role === "ADMIN") && (
+      {role === "ADMIN" && (
         <Card className="overflow-hidden">
           <div className="border-b border-[#eef2f7] px-5 py-4">
             <h2 className="text-base font-semibold text-[#0f172a]">

@@ -5,21 +5,23 @@ import { signIn } from "@/lib/auth";
 import { connectDB } from "@/lib/db";
 import { User } from "@/models/User";
 
-async function homeForLogin(email: string, callbackUrl?: string | null) {
-  await connectDB();
-  const user = await User.findOne({ email: email.trim().toLowerCase() }).select("role");
-  if (user?.role === "CENTER") {
-    return "/center/papers";
+function looksLikeCenterEmail(email: string) {
+  const value = email.trim().toLowerCase();
+  return value.includes("center@") || value.endsWith("@center.velvisher.local");
+}
+
+export async function homeForLogin(email: string) {
+  const normalized = email.trim().toLowerCase();
+  try {
+    await connectDB();
+    const user = await User.findOne({ email: normalized }).select("role");
+    if (user?.role === "CENTER" || looksLikeCenterEmail(normalized)) {
+      return "/center/papers";
+    }
+  } catch {
+    if (looksLikeCenterEmail(normalized)) return "/center/papers";
   }
-  if (
-    callbackUrl &&
-    callbackUrl.startsWith("/") &&
-    !callbackUrl.startsWith("//") &&
-    !callbackUrl.startsWith("/login") &&
-    !callbackUrl.startsWith("/center")
-  ) {
-    return callbackUrl;
-  }
+  if (looksLikeCenterEmail(normalized)) return "/center/papers";
   return "/agency";
 }
 
@@ -32,20 +34,19 @@ function isNextRedirect(error: unknown) {
   );
 }
 
-export async function authenticate(
-  email: string,
-  password: string,
-  callbackUrl?: string | null
-) {
-  const dest = await homeForLogin(email, callbackUrl);
+export async function authenticate(email: string, password: string) {
+  const dest = await homeForLogin(email);
 
   try {
-    await signIn("credentials", {
+    const result = await signIn("credentials", {
       email,
       password,
-      redirectTo: dest,
+      redirect: false,
     });
-    return { ok: true as const };
+    if (result && typeof result === "object" && "error" in result && result.error) {
+      return { ok: false as const, error: String(result.error) };
+    }
+    return { ok: true as const, dest };
   } catch (error) {
     if (isNextRedirect(error)) throw error;
     if (error instanceof AuthError) {

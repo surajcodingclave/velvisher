@@ -42,7 +42,11 @@ export function LoginForm() {
     setLoading(true);
     setError("");
 
-    const res = await authenticate(email, password, params.get("callbackUrl"));
+    const res = await authenticate(email, password);
+    if (res?.ok) {
+      window.location.assign(res.dest);
+      return;
+    }
     setLoading(false);
     if (res && !res.ok) {
       setError(

@@ -30,7 +30,7 @@ export async function GET(req: NextRequest) {
   );
   if (limited) return limited;
 
-  const authResult = await requireSession(["ADMIN", "EXAMINER", "CENTER"]);
+  const authResult = await requireSession(["ADMIN", "EXAMINER"]);
   if (authResult.error) return authResult.error;
 
   await connectDB();
