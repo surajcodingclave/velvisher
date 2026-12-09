@@ -37,16 +37,16 @@ const DEMO_CENTERS = [
 
 export async function ensureDemoCenters() {
   if (centersReady) return;
-  const count = await Center.countDocuments();
-  if (count > 0) {
-    centersReady = true;
-    return;
+
+  for (const item of DEMO_CENTERS) {
+    await Center.updateOne(
+      { code: item.code },
+      { $setOnInsert: { ...item, isActive: true } },
+      { upsert: true }
+    );
   }
 
-  const created = await Center.insertMany(
-    DEMO_CENTERS.map((center) => ({ ...center, isActive: true }))
-  );
-  const north = created.find((center) => center.code === "NTH-01");
+  const north = await Center.findOne({ code: "NTH-01" });
   if (north) {
     await User.updateOne(
       { email: "center@velvisher.local", role: "CENTER" },

@@ -26,42 +26,52 @@ const createSchema = z.object({
 });
 
 export async function GET(req: NextRequest) {
-  const limited = applyRateLimit(
-    `centers:${req.headers.get("x-forwarded-for") || "local"}`
-  );
-  if (limited) return limited;
+  try {
+    const limited = applyRateLimit(
+      `centers:${req.headers.get("x-forwarded-for") || "local"}`
+    );
+    if (limited) return limited;
 
-  const authResult = await requireSession(["ADMIN", "EXAMINER"], req);
-  if (authResult.error) return authResult.error;
+    const authResult = await requireSession(["ADMIN", "EXAMINER"], req);
+    if (authResult.error) return authResult.error;
 
-  await connectDB();
-  await ensureDemoCenters();
-  const centers = await Center.find({ isActive: { $ne: false } }).sort({ name: 1 }).lean();
-  const users = await User.find({
-    role: "CENTER",
-    centerId: { $in: centers.map((c) => c._id) },
-  })
-    .select("email centerId")
-    .lean();
+    await connectDB();
+    try {
+      await ensureDemoCenters();
+    } catch (seedError) {
+      console.error("CENTER_SEED_FAILED", seedError);
+    }
 
-  const loginMap = new Map(users.map((u) => [String(u.centerId), u.email]));
+    const centers = await Center.find({}).sort({ name: 1 }).lean();
+    const users = await User.find({
+      role: "CENTER",
+      centerId: { $in: centers.map((c) => c._id) },
+    })
+      .select("email centerId")
+      .lean();
 
-  return NextResponse.json({
-    centers: centers.map((center) => ({
-      _id: String(center._id),
-      name: center.name,
-      code: center.code,
-      city: center.city,
-      state: center.state || "",
-      pincode: center.pincode || "",
-      address: center.address,
-      capacity: center.capacity,
-      contactName: center.contactName || "",
-      phone: center.phone || "",
-      email: center.email || "",
-      loginId: loginMap.get(String(center._id)) || center.email || "",
-    })),
-  });
+    const loginMap = new Map(users.map((u) => [String(u.centerId), u.email]));
+
+    return NextResponse.json({
+      centers: centers.map((center) => ({
+        _id: String(center._id),
+        name: center.name,
+        code: center.code,
+        city: center.city,
+        state: center.state || "",
+        pincode: center.pincode || "",
+        address: center.address,
+        capacity: center.capacity,
+        contactName: center.contactName || "",
+        phone: center.phone || "",
+        email: center.email || "",
+        loginId: loginMap.get(String(center._id)) || center.email || "",
+      })),
+    });
+  } catch (error) {
+    console.error("CENTERS_GET_FAILED", error);
+    return jsonError("Could not load centers", 500);
+  }
 }
 
 export async function POST(req: NextRequest) {

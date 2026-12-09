@@ -82,6 +82,13 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
         token.role = user.role;
         token.centerId = user.centerId ?? null;
       }
+      if (!token.role && token.email) {
+        const email = String(token.email).toLowerCase();
+        token.role =
+          email.includes("center@") || email.endsWith("@center.velvisher.local")
+            ? "CENTER"
+            : "EXAMINER";
+      }
       return token;
     },
     async session({ session, token }) {

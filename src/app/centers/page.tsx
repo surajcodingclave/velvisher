@@ -63,7 +63,12 @@ const emptyForm = {
 export default function CentersPage() {
   const { data } = useSession();
   const role = data?.user?.role;
-  const canManage = role === "EXAMINER" || role === "ADMIN";
+  const email = data?.user?.email?.toLowerCase() || "";
+  const isCenter =
+    role === "CENTER" ||
+    email.includes("center@") ||
+    email.endsWith("@center.velvisher.local");
+  const canManage = !isCenter;
   const [centers, setCenters] = useState<Center[]>([]);
   const [papers, setPapers] = useState<PaperItem[]>([]);
   const [query, setQuery] = useState("");

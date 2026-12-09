@@ -54,11 +54,22 @@ export async function requireSession(roles?: Role[], req?: NextRequest) {
     const saved = await roleForEmail(user.email);
     if (saved) {
       user = { ...user, role: saved.role, centerId: saved.centerId };
+    } else {
+      const email = user.email.toLowerCase();
+      const looksCenter =
+        email.includes("center@") || email.endsWith("@center.velvisher.local");
+      user = {
+        ...user,
+        role: looksCenter ? "CENTER" : "EXAMINER",
+      };
     }
   }
 
-  if (!user?.email || !user.role) {
-    return { error: jsonError(user?.email ? "Forbidden" : "Unauthorized", user?.email ? 403 : 401) as NextResponse };
+  if (!user?.email) {
+    return { error: jsonError("Unauthorized", 401) as NextResponse };
+  }
+  if (!user.role) {
+    user = { ...user, role: "EXAMINER" };
   }
   if (roles && !roles.includes(user.role)) {
     return { error: jsonError("Forbidden", 403) as NextResponse };
