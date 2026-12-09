@@ -19,6 +19,10 @@ export async function saveExtractedQuestions(
   exam.rawQuestionText = rawText;
   exam.status = exam.status === "DRAFT" ? "READY" : exam.status;
   exam.totalMarks = extracted.reduce((sum, q) => sum + q.marks, 0);
+  if (extracted.some((q) => q.type === "MCQ")) {
+    exam.set("examType", "MCQ");
+    exam.markModified("examType");
+  }
   await exam.save();
 
   return exam.totalMarks;

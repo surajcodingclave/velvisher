@@ -1,16 +1,18 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { useParams } from "next/navigation";
+import { useParams, useSearchParams } from "next/navigation";
 import { ExamWizardStepper } from "@/components/exam-wizard-stepper";
 import { Button } from "@/components/ui/button";
-import { questionsPath } from "@/lib/exam-types";
+import { examTypeFromQuestions, questionsPath } from "@/lib/exam-types";
 import { FileDown, Sparkles } from "lucide-react";
 
 export default function ExamPaperPage() {
   const params = useParams<{ id: string }>();
+  const searchParams = useSearchParams();
   const examId = params.id;
+  const queryType = searchParams.get("examType");
   const [exam, setExam] = useState<{
     title: string;
     paperId?: string;
@@ -25,10 +27,19 @@ export default function ExamPaperPage() {
     fetch(`/api/exams/${examId}`)
       .then((r) => r.json())
       .then((d) => {
-        setExam(d.exam);
+        const examType = examTypeFromQuestions(
+          queryType || d.exam?.examType,
+          d.questions || []
+        );
+        setExam({ ...d.exam, examType });
         setCount(d.questions?.length || 0);
       });
-  }, [examId]);
+  }, [examId, queryType]);
+
+  const backHref = useMemo(
+    () => questionsPath(examId, queryType || exam?.examType),
+    [examId, queryType, exam?.examType]
+  );
 
   async function generate() {
     setBusy(true);
@@ -42,7 +53,13 @@ export default function ExamPaperPage() {
     }
     setMessage(`Interactive PDF generated (version ${data.paper.version}).`);
     const refreshed = await fetch(`/api/exams/${examId}`).then((r) => r.json());
-    setExam(refreshed.exam);
+    setExam({
+      ...refreshed.exam,
+      examType: examTypeFromQuestions(
+        queryType || refreshed.exam?.examType,
+        refreshed.questions || []
+      ),
+    });
   }
 
   return (
@@ -59,7 +76,7 @@ export default function ExamPaperPage() {
       <ExamWizardStepper
         examId={examId}
         current="paper"
-        questionsHref={questionsPath(examId, exam?.examType)}
+        questionsHref={backHref}
       />
 
       <div className="card grid gap-6 p-8 md:grid-cols-2">
@@ -92,7 +109,7 @@ export default function ExamPaperPage() {
       </div>
 
       <div className="flex justify-between">
-        <Link href={questionsPath(examId, exam?.examType)}>
+        <Link href={backHref}>
           <Button variant="secondary">Back</Button>
         </Link>
         <Link href={`/agency/exams/${examId}/distribute`}>

@@ -13,7 +13,7 @@ const schema = z.object({
       z.object({
         order: z.number().int().min(1),
         type: z.enum(QUESTION_TYPES),
-        text: z.string().min(3).max(4000),
+        text: z.string().min(1).max(4000),
         options: z.array(z.string().max(500)).max(8).optional(),
         marks: z.number().min(0.5).max(100),
         answerKey: z.string().max(40).optional(),
@@ -54,7 +54,16 @@ export async function PUT(req: NextRequest, { params }: Params) {
     return jsonError("Forbidden", 403);
   }
 
-  const examType = exam.examType === "MCQ" ? "MCQ" : "QA";
+  const looksMcq = parsed.data.questions.some(
+    (q) =>
+      q.type === "MCQ" ||
+      (q.options || []).filter((o) => o.trim()).length >= 2
+  );
+  if (looksMcq) {
+    exam.set("examType", "MCQ");
+    exam.markModified("examType");
+  }
+  const examType = looksMcq || exam.examType === "MCQ" ? "MCQ" : "QA";
   const extracted = [];
   for (let i = 0; i < parsed.data.questions.length; i++) {
     const q = parsed.data.questions[i];

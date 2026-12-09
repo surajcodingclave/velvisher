@@ -2,7 +2,7 @@
 
 import { useEffect } from "react";
 import { useParams, useRouter } from "next/navigation";
-import { questionsPath, resolveExamType } from "@/lib/exam-types";
+import { questionsPath } from "@/lib/exam-types";
 
 export default function ExamQuestionsRedirectPage() {
   const params = useParams<{ id: string }>();
@@ -13,7 +13,7 @@ export default function ExamQuestionsRedirectPage() {
     async function go() {
       const res = await fetch(`/api/exams/${examId}`);
       const data = await res.json();
-      router.replace(questionsPath(examId, resolveExamType(data.exam?.examType)));
+      router.replace(questionsPath(examId, data.exam?.examType));
     }
     go();
   }, [examId, router]);

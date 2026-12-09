@@ -7,7 +7,19 @@ export const EXAM_TYPE_LABELS: Record<ExamType, string> = {
 };
 
 export function resolveExamType(value: unknown): ExamType {
-  return value === "MCQ" ? "MCQ" : "QA";
+  return String(value || "").trim().toUpperCase() === "MCQ" ? "MCQ" : "QA";
+}
+
+export function examTypeFromQuestions(
+  examType: unknown,
+  questions?: Array<{ type?: string; options?: string[] | null }>
+): ExamType {
+  if (resolveExamType(examType) === "MCQ") return "MCQ";
+  const fromBank = (questions || []).some((q) => {
+    const options = (q.options || []).map((o) => String(o || "").trim()).filter(Boolean);
+    return q.type === "MCQ" || options.length >= 2;
+  });
+  return fromBank ? "MCQ" : "QA";
 }
 
 export function questionsPath(examId: string, examType: unknown) {

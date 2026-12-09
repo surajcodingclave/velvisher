@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { connectDB } from "@/lib/db";
 import { applyRateLimit, jsonError, requireSession } from "@/lib/api";
 import { extractQuestionsFromText } from "@/lib/ai/extract-questions";
-import { questionsToRawText } from "@/lib/exam-questions";
+import { examTypeFromQuestions } from "@/lib/exam-types";
 import { generateQuestionPaperPdf } from "@/lib/pdf/generate-paper";
 import { Exam } from "@/models/Exam";
 import { Question } from "@/models/Question";
@@ -40,41 +40,38 @@ export async function POST(req: NextRequest, { params }: Params) {
     return jsonError("Add or import questions before generating the paper");
   }
 
-  const examType = exam.examType === "MCQ" ? "MCQ" : "QA";
-  const examinerDraft =
-    questionsToRawText(
-      stored.map((q) => ({
-        order: q.order,
-        text: q.text,
-        options: q.options || [],
-        marks: q.marks,
-      }))
-    ) || exam.rawQuestionText || "";
+  const examType = examTypeFromQuestions(exam.examType, stored);
 
-  const extracted = await extractQuestionsFromText(
-    examinerDraft,
-    2,
-    examType
-  );
-
-  const paperQuestions = (extracted.length
-    ? extracted
-    : stored.map((q) => ({
-        order: q.order,
-        type: q.type,
-        text: q.text,
-        options: (q.options || []).map((o) => o.trim()).filter(Boolean),
-        marks: q.marks,
-        answerKey: "",
-      }))
-  ).map((q, i) => ({
+  const fromBank = stored.map((q, i) => ({
     order: i + 1,
-    type: q.type,
+    type: examType === "MCQ" ? "MCQ" : q.type || "SHORT",
     text: q.text,
-    options: (q.options || []).map((o) => o.trim()).filter(Boolean),
+    options:
+      examType === "MCQ"
+        ? (q.options || []).map((o) => o.trim()).filter(Boolean)
+        : [],
     marks: q.marks,
     answerKey: "",
   }));
+
+  let paperQuestions = fromBank.filter((q) => q.text.trim());
+
+  if (!paperQuestions.length) {
+    const examinerDraft = exam.rawQuestionText || "";
+    const extracted = await extractQuestionsFromText(
+      examinerDraft,
+      2,
+      examType
+    );
+    paperQuestions = extracted.map((q, i) => ({
+      order: i + 1,
+      type: examType === "MCQ" ? "MCQ" : q.type,
+      text: q.text,
+      options: examType === "MCQ" ? (q.options || []).map((o) => o.trim()).filter(Boolean) : [],
+      marks: q.marks,
+      answerKey: "",
+    }));
+  }
 
   if (!paperQuestions.length) {
     return jsonError("AI could not extract questions for the candidate paper");

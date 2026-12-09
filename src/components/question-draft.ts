@@ -16,6 +16,15 @@ export function padOptions(options?: string[]) {
   return next;
 }
 
+export function isCompleteMcq(q: DraftQuestion) {
+  const options = padOptions(q.options);
+  return (
+    Boolean(q.text.trim()) &&
+    options.every((o) => o.trim()) &&
+    ["A", "B", "C", "D"].includes(q.answerKey)
+  );
+}
+
 export function newMcqDraft(order: number): DraftQuestion {
   return {
     key: `mcq-${Date.now()}-${order}-${Math.random().toString(36).slice(2, 7)}`,

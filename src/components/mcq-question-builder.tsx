@@ -1,25 +1,17 @@
 "use client";
 
-import { useState } from "react";
+import { forwardRef, useImperativeHandle, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input, Label, Textarea } from "@/components/ui/input";
 import {
   LETTERS,
+  isCompleteMcq,
   newMcqDraft,
   padOptions,
   type DraftQuestion,
 } from "@/components/question-draft";
 import { cn } from "@/lib/utils";
 import { Plus, Trash2 } from "lucide-react";
-
-function isCompleteMcq(q: DraftQuestion) {
-  const options = padOptions(q.options);
-  return (
-    Boolean(q.text.trim()) &&
-    options.every((o) => o.trim()) &&
-    ["A", "B", "C", "D"].includes(q.answerKey)
-  );
-}
 
 function McqFields({
   q,
@@ -106,17 +98,31 @@ function McqFields({
   );
 }
 
-export function McqQuestionBuilder({
-  questions,
-  onChange,
-}: {
-  questions: DraftQuestion[];
-  onChange: (next: DraftQuestion[]) => void;
-}) {
+export type McqBuilderHandle = {
+  getPending: () => DraftQuestion;
+  resetPending: () => void;
+};
+
+export const McqQuestionBuilder = forwardRef<
+  McqBuilderHandle,
+  {
+    questions: DraftQuestion[];
+    onChange: (next: DraftQuestion[]) => void;
+  }
+>(function McqQuestionBuilder({ questions, onChange }, ref) {
   const [draft, setDraft] = useState<DraftQuestion>(() =>
     newMcqDraft(questions.length + 1)
   );
   const [hint, setHint] = useState("");
+
+  useImperativeHandle(
+    ref,
+    () => ({
+      getPending: () => draft,
+      resetPending: () => setDraft(newMcqDraft(questions.length + 1)),
+    }),
+    [draft, questions.length]
+  );
 
   function patchDraft(patch: Partial<DraftQuestion>) {
     setDraft((prev) => ({ ...prev, ...patch }));
@@ -212,4 +218,4 @@ export function McqQuestionBuilder({
       ))}
     </div>
   );
-}
+});

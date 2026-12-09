@@ -25,20 +25,12 @@ const INK = "#111111";
 const NAVY = "#101A30";
 const ACCENT = "#4F6EF7";
 const GOLD = "#F59E0B";
-const CARD = "#F4F7FF";
-const LINE = "#C5D0F0";
-const MUTED = "#475569";
 const MARGIN = 54;
-const COL_GAP = 28;
 const TOP_BAR = 18;
 const BOTTOM_BAR = 28;
 
 function innerWidth(doc: PdfDoc) {
   return doc.page.width - MARGIN * 2;
-}
-
-function columnWidth(doc: PdfDoc) {
-  return (innerWidth(doc) - COL_GAP) / 2;
 }
 
 function instructionLines(meta: PaperMeta) {
@@ -50,13 +42,10 @@ function instructionLines(meta: PaperMeta) {
     .filter(Boolean);
 
   const qaDefaults = [
-    `This is the written question-and-answer paper.`,
-    `It is worth ${meta.totalMarks} marks in total.`,
-    `You have ${meta.durationMinutes} minutes to complete the paper.`,
-    "Read each question carefully before you start writing.",
-    "Write your answers in the lined space under each question.",
-    "Marks for each question are shown in the coloured badge.",
-    "Use clear handwriting. Extra sheets are not provided in this booklet.",
+    `This is a written question-and-answer paper worth ${meta.totalMarks} marks.`,
+    `Duration is ${meta.durationMinutes} minutes.`,
+    "Read each question carefully.",
+    "Write answers on the answer booklet provided.",
   ];
 
   const mcqDefaults = [
@@ -80,50 +69,6 @@ function optionsOf(q: ExtractedQuestion) {
   if (opts.length) return opts;
   if (q.type === "TRUE_FALSE") return ["True", "False"];
   return [];
-}
-
-function typeLabel(type: ExtractedQuestion["type"]) {
-  if (type === "LONG") return "Long answer";
-  if (type === "FILL") return "Fill in the blank";
-  if (type === "TRUE_FALSE") return "True / False";
-  if (type === "MCQ") return "Multiple choice";
-  return "Short answer";
-}
-
-function answerLineCount(q: ExtractedQuestion) {
-  if (q.type === "LONG") return Math.min(14, Math.max(8, Math.round(q.marks * 2.2)));
-  if (q.type === "FILL") return 3;
-  return Math.min(8, Math.max(4, Math.round(q.marks * 1.6)));
-}
-
-function measureQuestion(doc: PdfDoc, q: ExtractedQuestion, width: number) {
-  doc.font("Helvetica").fontSize(11);
-  const textH = doc.heightOfString(`${q.order}.  ${q.text}`, { width });
-  const opts = optionsOf(q);
-  let h = textH + 6;
-  opts.forEach((opt) => {
-    h += doc.heightOfString(`A.  ${opt}`, { width: width - 18 }) + 2;
-  });
-  return h + 14;
-}
-
-function drawQuestion(
-  doc: PdfDoc,
-  q: ExtractedQuestion,
-  x: number,
-  y: number,
-  width: number
-) {
-  doc.font("Helvetica").fontSize(11).fillColor(INK);
-  doc.text(`${q.order}.  ${q.text}`, x, y, { width, align: "left" });
-  let cursor = doc.y + 4;
-  const opts = optionsOf(q);
-  opts.forEach((opt, i) => {
-    const letter = String.fromCharCode(65 + i);
-    doc.text(`${letter}.  ${opt}`, x + 18, cursor, { width: width - 18 });
-    cursor = doc.y + 2;
-  });
-  return cursor + 10;
 }
 
 function drawColorBars(doc: PdfDoc) {
@@ -161,26 +106,7 @@ function drawTitleAndInstructions(doc: PdfDoc, meta: PaperMeta) {
     doc.text(meta.subject, { width: innerWidth(doc), align: "center" });
   }
 
-  if (meta.examType !== "MCQ") {
-    const y = doc.y + 10;
-    const chipW = innerWidth(doc) / 3 - 6;
-    [
-      ["Duration", `${meta.durationMinutes} min`],
-      ["Total marks", String(meta.totalMarks)],
-      ["Paper code", meta.code],
-    ].forEach(([label, value], i) => {
-      const x = MARGIN + i * (chipW + 9);
-      doc.roundedRect(x, y, chipW, 36, 8).fill(CARD);
-      doc.roundedRect(x, y, 6, 36, 3).fill(ACCENT);
-      doc.font("Helvetica").fontSize(8).fillColor(MUTED);
-      doc.text(label.toUpperCase(), x + 14, y + 7, { width: chipW - 20 });
-      doc.font("Helvetica-Bold").fontSize(12).fillColor(NAVY);
-      doc.text(value, x + 14, y + 18, { width: chipW - 20 });
-    });
-    doc.y = y + 46;
-  }
-
-  doc.moveDown(0.5);
+  doc.moveDown(0.35);
   doc.font("Helvetica-Bold").fontSize(11).fillColor(NAVY);
   doc.text("Instructions", MARGIN, doc.y, { width: innerWidth(doc) });
   doc.moveDown(0.35);
@@ -205,126 +131,97 @@ function drawFooterText(doc: PdfDoc, page: number, total: number, code: string) 
   });
 }
 
-function measureQaBlock(doc: PdfDoc, q: ExtractedQuestion, width: number) {
-  const textWidth = width - 72;
-  doc.font("Helvetica").fontSize(12);
-  const textH = doc.heightOfString(q.text, { width: textWidth });
-  const lines = answerLineCount(q);
-  return 58 + textH + 18 + lines * 18 + 16;
+function drawMcqBlock(
+  doc: PdfDoc,
+  q: ExtractedQuestion,
+  x: number,
+  y: number,
+  width: number
+) {
+  const opts = optionsOf(q);
+  doc.font("Helvetica-Bold").fontSize(11).fillColor(INK);
+  doc.text(`${q.order}.  ${q.text}  (${q.marks} marks)`, x, y, { width });
+  let cursor = doc.y + 3;
+  opts.forEach((opt, i) => {
+    const letter = String.fromCharCode(65 + i);
+    doc.font("Helvetica").fontSize(11).fillColor(INK);
+    doc.text(`${letter}.  ${opt}`, x + 16, cursor, { width: width - 16 });
+    cursor = doc.y + 2;
+  });
+  return cursor + 10;
 }
 
-function drawQaQuestion(doc: PdfDoc, q: ExtractedQuestion, y: number) {
+function measureMcqBlock(doc: PdfDoc, q: ExtractedQuestion, width: number) {
+  doc.font("Helvetica-Bold").fontSize(11);
+  let h = doc.heightOfString(`${q.order}.  ${q.text}  (${q.marks} marks)`, { width }) + 3;
+  const opts = optionsOf(q);
+  doc.font("Helvetica").fontSize(11);
+  opts.forEach((opt) => {
+    h += doc.heightOfString(`A.  ${opt}`, { width: width - 16 }) + 2;
+  });
+  return h + 10;
+}
+
+function drawQaOnly(doc: PdfDoc, q: ExtractedQuestion, y: number) {
   const width = innerWidth(doc);
-  const x = MARGIN;
-  const textWidth = width - 72;
-  doc.font("Helvetica").fontSize(12);
-  const textH = doc.heightOfString(q.text, { width: textWidth });
-  const lines = answerLineCount(q);
-  const height = 58 + textH + 18 + lines * 18 + 16;
+  doc.font("Helvetica").fontSize(11).fillColor(INK);
+  doc.text(`${q.order}.  ${q.text}  (${q.marks} marks)`, MARGIN, y, { width });
+  return doc.y + 6;
+}
 
-  doc.save();
-  doc.roundedRect(x, y, width, height, 10).fill(CARD);
-  doc.roundedRect(x, y, 8, height, 4).fill(ACCENT);
-  doc.circle(x + 30, y + 26, 14).fill(NAVY);
-  doc.font("Helvetica-Bold").fontSize(11).fillColor("#FFFFFF");
-  doc.text(String(q.order), x + 16, y + 20, { width: 28, align: "center" });
+function measureQaOnly(doc: PdfDoc, q: ExtractedQuestion) {
+  const width = innerWidth(doc);
+  doc.font("Helvetica").fontSize(11);
+  return doc.heightOfString(`${q.order}.  ${q.text}  (${q.marks} marks)`, { width }) + 6;
+}
 
-  const badgeW = 58;
-  doc.roundedRect(x + width - badgeW - 14, y + 14, badgeW, 22, 11).fill(GOLD);
-  doc.font("Helvetica-Bold").fontSize(9).fillColor(NAVY);
-  doc.text(`${q.marks} mk`, x + width - badgeW - 14, y + 19, {
-    width: badgeW,
+function ensureQuestionPage(doc: PdfDoc, meta: PaperMeta, firstPage: boolean) {
+  if (firstPage) return false;
+  doc.addPage();
+  drawNameHeader(doc);
+  doc.font("Helvetica-Bold").fontSize(12).fillColor(INK);
+  doc.text(`${meta.title}  (continued)`, MARGIN, TOP_BAR + 44, {
+    width: innerWidth(doc),
     align: "center",
   });
-
-  doc.font("Helvetica").fontSize(8).fillColor(MUTED);
-  doc.text(typeLabel(q.type).toUpperCase(), x + 52, y + 16, { width: 180 });
-
-  doc.font("Helvetica").fontSize(12).fillColor(INK);
-  doc.text(q.text, x + 52, y + 32, { width: textWidth });
-
-  const linesStart = y + 46 + textH;
-  doc.font("Helvetica").fontSize(8).fillColor(ACCENT);
-  doc.text("Write your answer on the lines below", x + 52, linesStart, {
-    width: textWidth,
-  });
-
-  let lineY = linesStart + 18;
-  for (let i = 0; i < lines; i++) {
-    doc.moveTo(x + 52, lineY).lineTo(x + width - 18, lineY).strokeColor(LINE).lineWidth(0.8).stroke();
-    lineY += 18;
-  }
-  doc.restore();
-  return y + height + 12;
+  doc.y = TOP_BAR + 68;
+  return false;
 }
 
 function renderMcqQuestions(doc: PdfDoc, meta: PaperMeta, questions: ExtractedQuestion[]) {
-  const colW = columnWidth(doc);
-  const leftX = MARGIN;
-  const rightX = MARGIN + colW + COL_GAP;
-  let index = 0;
+  const width = innerWidth(doc);
   let firstPage = true;
+  let index = 0;
 
   while (index < questions.length) {
-    if (!firstPage) {
-      doc.addPage();
-      drawNameHeader(doc);
-      doc.font("Helvetica-Bold").fontSize(12).fillColor(INK);
-      doc.text(`${meta.title}  (continued)`, MARGIN, TOP_BAR + 44, {
-        width: innerWidth(doc),
-        align: "center",
-      });
-      doc.y = TOP_BAR + 72;
-    }
-    firstPage = false;
-
+    firstPage = ensureQuestionPage(doc, meta, firstPage);
     const pageBottom = doc.page.height - BOTTOM_BAR - 16;
-    const startY = doc.y;
+    const startY = Math.max(doc.y, TOP_BAR + 68);
     let y = startY;
 
     while (index < questions.length) {
-      const h = measureQuestion(doc, questions[index], colW);
+      const h = measureMcqBlock(doc, questions[index], width);
       if (y > startY && y + h > pageBottom) break;
-      y = drawQuestion(doc, questions[index], leftX, y, colW);
-      index += 1;
-    }
-
-    y = startY;
-    while (index < questions.length) {
-      const h = measureQuestion(doc, questions[index], colW);
-      if (y > startY && y + h > pageBottom) break;
-      y = drawQuestion(doc, questions[index], rightX, y, colW);
+      y = drawMcqBlock(doc, questions[index], MARGIN, y, width);
       index += 1;
     }
   }
 }
 
 function renderQaQuestions(doc: PdfDoc, meta: PaperMeta, questions: ExtractedQuestion[]) {
-  const width = innerWidth(doc);
   let firstPage = true;
   let index = 0;
 
   while (index < questions.length) {
-    if (!firstPage) {
-      doc.addPage();
-      drawNameHeader(doc);
-      doc.font("Helvetica-Bold").fontSize(12).fillColor(INK);
-      doc.text(`${meta.title}  (continued)`, MARGIN, TOP_BAR + 44, {
-        width: innerWidth(doc),
-        align: "center",
-      });
-      doc.y = TOP_BAR + 72;
-    }
-    firstPage = false;
-
-    const pageBottom = doc.page.height - BOTTOM_BAR - 18;
-    let y = Math.max(doc.y, TOP_BAR + 72);
+    firstPage = ensureQuestionPage(doc, meta, firstPage);
+    const pageBottom = doc.page.height - BOTTOM_BAR - 16;
+    const startY = Math.max(doc.y, TOP_BAR + 68);
+    let y = startY;
 
     while (index < questions.length) {
-      const h = measureQaBlock(doc, questions[index], width);
-      if (y > TOP_BAR + 80 && y + h > pageBottom) break;
-      if (h > pageBottom - (TOP_BAR + 80) && y > TOP_BAR + 80) break;
-      y = drawQaQuestion(doc, questions[index], y);
+      const h = measureQaOnly(doc, questions[index]);
+      if (y > startY && y + h > pageBottom) break;
+      y = drawQaOnly(doc, questions[index], y);
       index += 1;
     }
   }

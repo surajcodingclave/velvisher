@@ -1,22 +1,36 @@
 "use client";
 
-import { useState } from "react";
+import { forwardRef, useImperativeHandle, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input, Label, Textarea } from "@/components/ui/input";
 import { newQaDraft, type DraftQuestion } from "@/components/question-draft";
 import { Plus, Trash2 } from "lucide-react";
 
-export function QaQuestionBuilder({
-  questions,
-  onChange,
-}: {
-  questions: DraftQuestion[];
-  onChange: (next: DraftQuestion[]) => void;
-}) {
+export type QaBuilderHandle = {
+  getPending: () => DraftQuestion;
+  resetPending: () => void;
+};
+
+export const QaQuestionBuilder = forwardRef<
+  QaBuilderHandle,
+  {
+    questions: DraftQuestion[];
+    onChange: (next: DraftQuestion[]) => void;
+  }
+>(function QaQuestionBuilder({ questions, onChange }, ref) {
   const [draft, setDraft] = useState<DraftQuestion>(() =>
     newQaDraft(questions.length + 1)
   );
   const [hint, setHint] = useState("");
+
+  useImperativeHandle(
+    ref,
+    () => ({
+      getPending: () => draft,
+      resetPending: () => setDraft(newQaDraft(questions.length + 1)),
+    }),
+    [draft, questions.length]
+  );
 
   function addQuestion() {
     if (!draft.text.trim()) {
@@ -124,4 +138,4 @@ export function QaQuestionBuilder({
       ))}
     </div>
   );
-}
+});
