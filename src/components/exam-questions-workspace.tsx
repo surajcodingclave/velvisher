@@ -151,9 +151,9 @@ export function ExamQuestionsWorkspace({
           </h1>
           <p className="text-sm text-[#64748b]">
             {isMcq
-              ? "Har question ke liye question, A B C D options, aur correct answer select karein."
-              : "Sirf question likhein. Options nahi chahiye."}{" "}
-            Excel ya Word se bhi import kar sakte hain.
+              ? "Enter the question, four options (A–D), and the correct answer, then add the next question."
+              : "Enter only the question. Option inputs are not used for Q&A papers."}{" "}
+            You can also import from Excel or Word.
           </p>
         </div>
         <Badge>{EXAM_TYPE_LABELS[mode]}</Badge>

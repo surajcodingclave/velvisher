@@ -12,7 +12,7 @@ export default function NewExamPage() {
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
   const [form, setForm] = useState({
-    examType: "QA" as ExamType,
+    examType: "" as "" | ExamType,
     agencyName: "VELVISHER Exam Agency",
     title: "",
     subject: "",
@@ -31,6 +31,10 @@ export default function NewExamPage() {
 
   async function onSubmit(e: FormEvent) {
     e.preventDefault();
+    if (form.examType !== "MCQ" && form.examType !== "QA") {
+      setError("Select MCQ or Question & answer before continuing.");
+      return;
+    }
     setLoading(true);
     setError("");
 
@@ -67,37 +71,52 @@ export default function NewExamPage() {
       <div>
         <h1 className="text-[28px] font-semibold tracking-tight text-[#0f172a]">New examination</h1>
         <p className="mt-1 text-sm text-[#64748b]">
-          Step 1 — enter every detail that will print on the official PDF cover.
+          Agency can conduct two exam types: MCQ and Question &amp; answer. Choose one, then add questions in that format.
         </p>
       </div>
 
       <ExamWizardStepper current="details" />
 
       <form onSubmit={onSubmit} className="card space-y-6 p-6 sm:p-8">
-        <Section title="Examination type">
+        <Section title="What exam will the agency conduct?">
           <p className="mb-3 text-sm text-[#64748b]">
-            MCQ papers use option bubbles on the PDF; Q&amp;A papers use ruled answer space.
+            Select one type. The next screen will match this choice.
           </p>
           <div className="grid gap-3 sm:grid-cols-2">
-            {(["MCQ", "QA"] as const).map((type) => (
-              <button
-                key={type}
-                type="button"
-                onClick={() => setForm({ ...form, examType: type })}
-                className={`rounded-[12px] border p-4 text-left transition ${
-                  form.examType === type
-                    ? "border-[#4f6ef7] bg-[#eef2ff] ring-1 ring-[#4f6ef7]"
-                    : "border-[#e6eaf2] bg-white hover:border-[#cbd5e1]"
-                }`}
-              >
-                <p className="font-semibold text-[#0f172a]">{EXAM_TYPE_LABELS[type]}</p>
-                <p className="mt-1 text-xs text-[#64748b]">
-                  {type === "MCQ"
-                    ? "Four options (A–D) plus the correct option for every question."
-                    : "Written questions only — no option boxes."}
-                </p>
-              </button>
-            ))}
+            <button
+              type="button"
+              onClick={() => setForm({ ...form, examType: "MCQ" })}
+              className={`rounded-[12px] border p-4 text-left transition ${
+                form.examType === "MCQ"
+                  ? "border-[#4f6ef7] bg-[#eef2ff] ring-1 ring-[#4f6ef7]"
+                  : "border-[#e6eaf2] bg-white hover:border-[#cbd5e1]"
+              }`}
+            >
+              <p className="font-semibold text-[#0f172a]">{EXAM_TYPE_LABELS.MCQ}</p>
+              <ul className="mt-2 list-disc space-y-1 pl-4 text-xs text-[#64748b]">
+                <li>1 input for the question</li>
+                <li>4 inputs for options A, B, C, D</li>
+                <li>Select the correct answer</li>
+                <li>Then add the next question</li>
+              </ul>
+            </button>
+            <button
+              type="button"
+              onClick={() => setForm({ ...form, examType: "QA" })}
+              className={`rounded-[12px] border p-4 text-left transition ${
+                form.examType === "QA"
+                  ? "border-[#4f6ef7] bg-[#eef2ff] ring-1 ring-[#4f6ef7]"
+                  : "border-[#e6eaf2] bg-white hover:border-[#cbd5e1]"
+              }`}
+            >
+              <p className="font-semibold text-[#0f172a]">{EXAM_TYPE_LABELS.QA}</p>
+              <ul className="mt-2 list-disc space-y-1 pl-4 text-xs text-[#64748b]">
+                <li>Only 1 input box for the question</li>
+                <li>No option fields</li>
+                <li>No correct-answer buttons</li>
+                <li>Then add the next written question</li>
+              </ul>
+            </button>
           </div>
         </Section>
 
@@ -214,8 +233,18 @@ export default function NewExamPage() {
         )}
 
         <div className="flex justify-end gap-3">
-          <Button type="submit" size="lg" disabled={loading}>
-            {loading ? "Saving..." : "Save & continue to questions"}
+          <Button
+            type="submit"
+            size="lg"
+            disabled={loading || (form.examType !== "MCQ" && form.examType !== "QA")}
+          >
+            {loading
+              ? "Saving..."
+              : form.examType === "MCQ"
+                ? "Save & add MCQ questions"
+                : form.examType === "QA"
+                  ? "Save & add written questions"
+                  : "Select exam type to continue"}
           </Button>
         </div>
       </form>
