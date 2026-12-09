@@ -241,7 +241,7 @@ export default function CentersPage() {
         <Card className="overflow-hidden">
           <div className="border-b border-[#eef2f7] px-5 py-4">
             <h2 className="text-base font-semibold text-[#0f172a]">
-              {role === "CENTER" ? "Paper vault — print PDF" : "Center release monitor"}
+              Center release monitor
             </h2>
             <p className="text-sm text-[#64748b]">Auto-refreshes every 15 seconds.</p>
           </div>

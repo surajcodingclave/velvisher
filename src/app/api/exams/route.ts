@@ -3,9 +3,8 @@ import { z } from "zod";
 import { connectDB } from "@/lib/db";
 import { applyRateLimit, jsonError, requireSession } from "@/lib/api";
 import { Exam } from "@/models/Exam";
-import { Question } from "@/models/Question";
 import { writeAudit } from "@/lib/security/audit";
-import { EXAM_TYPES, examTypeFromQuestions, resolveExamType } from "@/lib/exam-types";
+import { EXAM_TYPES, resolveExamType } from "@/lib/exam-types";
 
 const createSchema = z.object({
   examType: z.enum(EXAM_TYPES),
@@ -45,7 +44,9 @@ export async function GET(req: NextRequest) {
       .select(examFields)
       .sort({ scheduledAt: 1 })
       .lean();
-    return NextResponse.json({ exams: await withExamTypes(exams) });
+    return NextResponse.json({
+      exams: exams.map((exam) => ({ ...exam, examType: resolveExamType(exam.examType) })),
+    });
   }
 
   const filter =
@@ -54,28 +55,9 @@ export async function GET(req: NextRequest) {
       : { createdBy: session.user.id };
 
   const exams = await Exam.find(filter).select(examFields).sort({ updatedAt: -1 }).lean();
-  return NextResponse.json({ exams: await withExamTypes(exams) });
-}
-
-async function withExamTypes<T extends { _id: unknown; examType?: unknown }>(exams: T[]) {
-  const missing = exams.filter((exam) => !exam.examType).map((exam) => exam._id);
-  const mcqIds = missing.length
-    ? new Set(
-        (await Question.distinct("examId", { examId: { $in: missing }, type: "MCQ" })).map((id) =>
-          String(id)
-        )
-      )
-    : null;
-
-  return exams.map((exam) => ({
-    ...exam,
-    examType: exam.examType
-      ? resolveExamType(exam.examType)
-      : examTypeFromQuestions(
-          exam.examType,
-          mcqIds?.has(String(exam._id)) ? [{ type: "MCQ" }] : []
-        ),
-  }));
+  return NextResponse.json({
+    exams: exams.map((exam) => ({ ...exam, examType: resolveExamType(exam.examType) })),
+  });
 }
 
 export async function POST(req: NextRequest) {
