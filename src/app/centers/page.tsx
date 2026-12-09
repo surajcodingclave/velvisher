@@ -75,10 +75,17 @@ export default function CentersPage() {
   const [busy, setBusy] = useState(false);
   const [credentials, setCredentials] = useState<Credentials | null>(null);
   const [deletingId, setDeletingId] = useState<string | null>(null);
+  const [loadError, setLoadError] = useState("");
 
   async function load() {
-    const res = await fetch("/api/centers");
-    const data = await res.json();
+    const res = await fetch("/api/centers", { cache: "no-store" });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      setLoadError(data.error || "Could not load centers");
+      setCenters([]);
+      return;
+    }
+    setLoadError("");
     setCenters(data.centers || []);
   }
 
@@ -306,6 +313,11 @@ export default function CentersPage() {
             placeholder="Search centers by name, code, city, or login"
           />
         </div>
+        {loadError && (
+          <p className="mb-3 rounded-[10px] border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
+            {loadError}
+          </p>
+        )}
         <div className="card overflow-hidden">
           <Table>
             <THead>

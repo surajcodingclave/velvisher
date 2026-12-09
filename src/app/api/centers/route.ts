@@ -10,6 +10,7 @@ import {
   centerLoginEmail,
   generateCenterPassword,
 } from "@/lib/center-credentials";
+import { ensureDemoCenters } from "@/lib/seed-demo";
 
 const createSchema = z.object({
   name: z.string().min(2).max(160),
@@ -30,11 +31,12 @@ export async function GET(req: NextRequest) {
   );
   if (limited) return limited;
 
-  const authResult = await requireSession(["ADMIN", "EXAMINER"]);
+  const authResult = await requireSession(["ADMIN", "EXAMINER"], req);
   if (authResult.error) return authResult.error;
 
   await connectDB();
-  const centers = await Center.find({ isActive: true }).sort({ name: 1 }).lean();
+  await ensureDemoCenters();
+  const centers = await Center.find({ isActive: { $ne: false } }).sort({ name: 1 }).lean();
   const users = await User.find({
     role: "CENTER",
     centerId: { $in: centers.map((c) => c._id) },
@@ -42,20 +44,28 @@ export async function GET(req: NextRequest) {
     .select("email centerId")
     .lean();
 
-  const loginMap = new Map(
-    users.map((u) => [String(u.centerId), u.email])
-  );
+  const loginMap = new Map(users.map((u) => [String(u.centerId), u.email]));
 
   return NextResponse.json({
     centers: centers.map((center) => ({
-      ...center,
+      _id: String(center._id),
+      name: center.name,
+      code: center.code,
+      city: center.city,
+      state: center.state || "",
+      pincode: center.pincode || "",
+      address: center.address,
+      capacity: center.capacity,
+      contactName: center.contactName || "",
+      phone: center.phone || "",
+      email: center.email || "",
       loginId: loginMap.get(String(center._id)) || center.email || "",
     })),
   });
 }
 
 export async function POST(req: NextRequest) {
-  const authResult = await requireSession(["ADMIN", "EXAMINER"]);
+  const authResult = await requireSession(["ADMIN", "EXAMINER"], req);
   if (authResult.error) return authResult.error;
   const { session } = authResult;
 
