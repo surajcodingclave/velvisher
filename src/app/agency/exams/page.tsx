@@ -7,7 +7,7 @@ import { Badge } from "@/components/ui/badge";
 import { PageHeader } from "@/components/ui/card";
 import { SearchInput } from "@/components/ui/search-input";
 import { Pagination, Table, THead, Th, Td } from "@/components/ui/table";
-import { EXAM_TYPE_LABELS, type ExamType } from "@/lib/exam-types";
+import { EXAM_TYPE_LABELS, questionsPath, type ExamType } from "@/lib/exam-types";
 import { formatDateTime } from "@/lib/utils";
 import { Pencil, Plus, Trash2 } from "lucide-react";
 
@@ -112,7 +112,7 @@ export default function AgencyExamsPage() {
             <tr key={exam._id} className="hover:bg-[#f8fafc]">
               <Td>
                 <Link
-                  href={`/agency/exams/${exam._id}/questions`}
+                  href={questionsPath(exam._id, exam.examType)}
                   className="font-medium hover:text-[#4f6ef7]"
                 >
                   {exam.title}

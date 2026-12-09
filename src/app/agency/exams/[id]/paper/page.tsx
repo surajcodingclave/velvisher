@@ -5,14 +5,18 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 import { ExamWizardStepper } from "@/components/exam-wizard-stepper";
 import { Button } from "@/components/ui/button";
+import { questionsPath } from "@/lib/exam-types";
 import { FileDown, Sparkles } from "lucide-react";
 
 export default function ExamPaperPage() {
   const params = useParams<{ id: string }>();
   const examId = params.id;
-  const [exam, setExam] = useState<{ title: string; paperId?: string; code: string } | null>(
-    null
-  );
+  const [exam, setExam] = useState<{
+    title: string;
+    paperId?: string;
+    code: string;
+    examType?: string;
+  } | null>(null);
   const [count, setCount] = useState(0);
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
@@ -52,7 +56,11 @@ export default function ExamPaperPage() {
         </p>
       </div>
 
-      <ExamWizardStepper examId={examId} current="paper" />
+      <ExamWizardStepper
+        examId={examId}
+        current="paper"
+        questionsHref={questionsPath(examId, exam?.examType)}
+      />
 
       <div className="card grid gap-6 p-8 md:grid-cols-2">
         <div>
@@ -84,7 +92,7 @@ export default function ExamPaperPage() {
       </div>
 
       <div className="flex justify-between">
-        <Link href={`/agency/exams/${examId}/questions`}>
+        <Link href={questionsPath(examId, exam?.examType)}>
           <Button variant="secondary">Back</Button>
         </Link>
         <Link href={`/agency/exams/${examId}/distribute`}>

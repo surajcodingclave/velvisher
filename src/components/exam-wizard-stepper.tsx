@@ -28,9 +28,11 @@ export type WizardStep = (typeof STEPS)[number]["slug"];
 export function ExamWizardStepper({
   examId,
   current,
+  questionsHref,
 }: {
   examId?: string;
   current: WizardStep;
+  questionsHref?: string;
 }) {
   const currentIndex = STEPS.findIndex((s) => s.slug === current);
 
@@ -40,7 +42,11 @@ export function ExamWizardStepper({
         const done = index < currentIndex;
         const active = step.slug === current;
         const disabled = !examId && step.slug !== "details";
-        const href = examId ? step.path(examId) : "/agency/exams/new";
+        const href = !examId
+          ? "/agency/exams/new"
+          : step.slug === "questions" && questionsHref
+            ? questionsHref
+            : step.path(examId);
         const node = (
           <div
             className={cn(

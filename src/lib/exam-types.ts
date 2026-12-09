@@ -10,6 +10,12 @@ export function resolveExamType(value: unknown): ExamType {
   return value === "MCQ" ? "MCQ" : "QA";
 }
 
+export function questionsPath(examId: string, examType: unknown) {
+  return resolveExamType(examType) === "MCQ"
+    ? `/agency/exams/${examId}/mcq-questions`
+    : `/agency/exams/${examId}/qa-questions`;
+}
+
 export function normalizeTypeForExam(
   examType: ExamType,
   type: string,

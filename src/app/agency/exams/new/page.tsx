@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { ExamWizardStepper } from "@/components/exam-wizard-stepper";
 import { Button } from "@/components/ui/button";
 import { Input, Label, Textarea } from "@/components/ui/input";
-import { EXAM_TYPE_LABELS, type ExamType } from "@/lib/exam-types";
+import { EXAM_TYPE_LABELS, questionsPath, type ExamType } from "@/lib/exam-types";
 
 export default function NewExamPage() {
   const router = useRouter();
@@ -59,7 +59,7 @@ export default function NewExamPage() {
       return;
     }
 
-    router.push(`/agency/exams/${data.exam._id}/questions`);
+    router.push(questionsPath(data.exam._id, form.examType));
   }
 
   return (

@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { Input, Label, Textarea } from "@/components/ui/input";
-import { EXAM_TYPE_LABELS, type ExamType } from "@/lib/exam-types";
+import { EXAM_TYPE_LABELS, questionsPath, type ExamType } from "@/lib/exam-types";
 
 function toLocalInput(value?: string | null) {
   if (!value) return "";
@@ -91,7 +91,7 @@ export default function EditExamPage() {
       setError(data.error || "Could not save exam");
       return;
     }
-    router.push("/agency/exams");
+    router.push(questionsPath(examId, form.examType));
   }
 
   if (!ready && !error) {

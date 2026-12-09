@@ -40,7 +40,12 @@ export async function GET(req: NextRequest) {
     })
       .sort({ scheduledAt: 1 })
       .lean();
-    return NextResponse.json({ exams });
+    return NextResponse.json({
+      exams: exams.map((exam) => ({
+        ...exam,
+        examType: exam.examType === "MCQ" ? "MCQ" : "QA",
+      })),
+    });
   }
 
   const filter =
@@ -49,7 +54,12 @@ export async function GET(req: NextRequest) {
       : { createdBy: session.user.id };
 
   const exams = await Exam.find(filter).sort({ updatedAt: -1 }).lean();
-  return NextResponse.json({ exams });
+  return NextResponse.json({
+    exams: exams.map((exam) => ({
+      ...exam,
+      examType: exam.examType === "MCQ" ? "MCQ" : "QA",
+    })),
+  });
 }
 
 export async function POST(req: NextRequest) {
@@ -98,5 +108,14 @@ export async function POST(req: NextRequest) {
     ip: req.headers.get("x-forwarded-for"),
   });
 
-  return NextResponse.json({ exam }, { status: 201 });
+  return NextResponse.json(
+    {
+      exam: {
+        ...exam.toObject(),
+        _id: exam._id,
+        examType: exam.examType === "MCQ" ? "MCQ" : "QA",
+      },
+    },
+    { status: 201 }
+  );
 }
