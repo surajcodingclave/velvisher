@@ -9,9 +9,14 @@ const inter = Inter({
 });
 
 export const metadata: Metadata = {
-  title: "VELVISHER | Examination Management System",
+  title: "VELVISHER Examination Agency",
   description:
-    "Exam agency and center panels for AI-assisted papers, scheduling, and secure distribution.",
+    "VELVISHER Examination Agency — planning, conducting, and safeguarding public examinations.",
+  icons: {
+    icon: [{ url: "/favicon.svg", type: "image/svg+xml" }, { url: "/velvisher-logo.svg" }],
+    shortcut: "/favicon.svg",
+    apple: "/velvisher-logo.svg",
+  },
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
